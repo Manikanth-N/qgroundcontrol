@@ -11,6 +11,10 @@
     <qresource prefix="/Tara">
         <file alias="TaraLogoFull">res/Branding/TaraLogoFull.svg</file>
         <file alias="TaraLogoMark">res/Branding/TaraLogoMark.svg</file>
+        <!-- Root window — loaded by TaraPlugin::createRootWindow() -->
+        <file alias="TaraMainRootWindow.qml">res/QML/TaraMainRootWindow.qml</file>
+        <!-- Left sidebar navigation — used by TaraMainRootWindow -->
+        <file alias="TaraSidebar.qml">res/QML/TaraSidebar.qml</file>
     </qresource>
 
     <!-- TARA QML overrides -->

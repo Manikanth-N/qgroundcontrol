@@ -125,7 +125,7 @@ Item {
                 valueColor:  _colorText
                 onChipClicked: {
                     if (_vehicleActive) {
-                        mainWindow.showVehicleSetupTool()
+                        mainWindow.showSetupTool()
                     }
                 }
             }

@@ -8,6 +8,7 @@
 
 #include <QtQml>
 #include <QQmlEngine>
+#include <QQmlApplicationEngine>
 
 QGC_LOGGING_CATEGORY(TaraLog, "TaraLog")
 
@@ -44,6 +45,15 @@ QString TaraPlugin::brandImageOutdoor() const
 {
     // Light/satellite theme — dark logo on light background
     return QStringLiteral("qrc:/Tara/TaraLogoFull");
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Root window
+// ─────────────────────────────────────────────────────────────────────────────
+
+void TaraPlugin::createRootWindow(QQmlApplicationEngine* qmlEngine)
+{
+    qmlEngine->load(QUrl(QStringLiteral("qrc:/Tara/TaraMainRootWindow.qml")));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

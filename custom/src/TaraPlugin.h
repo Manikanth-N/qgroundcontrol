@@ -20,6 +20,9 @@ public:
     QString brandImageIndoor () const override;
     QString brandImageOutdoor() const override;
 
+    // Root window — loads TaraMainRootWindow instead of QGC's MainRootWindow
+    void createRootWindow(QQmlApplicationEngine* qmlEngine) override;
+
     // Settings management
     QVariantList& settingsPages                  ()                           override;
     bool          overrideSettingsGroupVisibility(QString name)               override;
