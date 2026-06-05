@@ -13,7 +13,8 @@ import QGroundControl.ScreenTools 1.0
 Item {
     id: _root
 
-    property int currentView: 0
+    property int  currentView:  0
+    property bool _fleetOpen:  false
 
     // TARA brand colours
     readonly property color _colorBG:       "#0A0E1A"
@@ -87,6 +88,15 @@ Item {
                 label:    "PLAN"
                 active:   currentView === 1
                 onClicked: mainWindow.showPlanView()
+            }
+
+            // ── Fleet Management ──────────────────────────────────────────
+            TaraSidebarButton {
+                id:        fleetBtn
+                icon:      "⬡"
+                label:     "FLEET"
+                active:    _root._fleetOpen
+                onClicked: _root._fleetOpen = !_root._fleetOpen
             }
 
             // ── Analyze / Log Download ────────────────────────────────────
@@ -206,6 +216,17 @@ Item {
             hoverEnabled:   true
             onClicked:      _btn.clicked()
         }
+    }
+
+    // ── Fleet panel (floats to the right of the sidebar) ─────────────────────
+    TaraFleetPanel {
+        anchors.left:   _root.right
+        anchors.top:    _root.top
+        anchors.topMargin: ScreenTools.defaultFontPixelHeight * 0.5
+        width:  ScreenTools.defaultFontPixelWidth * 34
+        height: ScreenTools.defaultFontPixelHeight * 24
+        visible: _fleetOpen
+        z:      QGroundControl.zOrderTopMost + 1
     }
 
 }   // _root

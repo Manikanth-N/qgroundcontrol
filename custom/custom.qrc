@@ -21,6 +21,8 @@
         <file alias="TaraArduCopterChecklist.qml">res/QML/TaraArduCopterChecklist.qml</file>
         <!-- Flight insights diagnostic panel -->
         <file alias="TaraFlightInsights.qml">res/QML/TaraFlightInsights.qml</file>
+        <!-- Fleet management panel -->
+        <file alias="TaraFleetPanel.qml">res/QML/TaraFleetPanel.qml</file>
     </qresource>
 
     <!-- TARA QML overrides -->

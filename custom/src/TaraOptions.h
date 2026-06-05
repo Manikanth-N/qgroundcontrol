@@ -27,7 +27,7 @@ public:
     bool             showFirmwareUpgrade        () const override;
     bool             wifiReliableForCalibration() const override { return true; }
     double           toolbarHeightMultiplier   ()       override { return 1.25; }
-    bool             multiVehicleEnabled       () const override { return false; }
+    bool             multiVehicleEnabled       () const override { return true; }
     QColor           toolbarBackgroundLight    () const override;
     QColor           toolbarBackgroundDark     () const override;
     QGCFlyViewOptions* flyViewOptions          ()       override;
