@@ -88,6 +88,14 @@ Item {
                 active:   currentView === 1
                 onClicked: mainWindow.showPlanView()
             }
+
+            // ── Analyze / Log Download ────────────────────────────────────
+            TaraSidebarButton {
+                icon:      "◈"
+                label:     "LOGS"
+                active:    currentView === 2
+                onClicked: mainWindow.showAnalyzeTool()
+            }
         }
 
         Column {

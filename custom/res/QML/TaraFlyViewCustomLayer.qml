@@ -316,6 +316,33 @@ Item {
     }
 
     // ════════════════════════════════════════════════════════════════════════
+    // FLIGHT INSIGHTS PANEL — toggled from the status dock tap area
+    // ════════════════════════════════════════════════════════════════════════
+    property bool _insightsPanelOpen: false
+
+    // Tap anywhere on the status dock to open/close insights
+    MouseArea {
+        anchors.fill:    statusDock
+        z:               statusDock.z + 1
+        propagateComposedEvents: true
+        onClicked: {
+            _insightsPanelOpen = !_insightsPanelOpen
+            mouse.accepted = false  // let chip click-throughs still work
+        }
+    }
+
+    TaraFlightInsights {
+        id:                 insightsPanel
+        anchors.top:        statusDock.bottom
+        anchors.topMargin:  _margins
+        anchors.horizontalCenter: statusDock.horizontalCenter
+        width:              ScreenTools.defaultFontPixelWidth * 38
+        height:             ScreenTools.defaultFontPixelHeight * 22
+        visible:            _insightsPanelOpen && _vehicleActive
+        z:                  QGroundControl.zOrderTopMost
+    }
+
+    // ════════════════════════════════════════════════════════════════════════
     // Internal reusable components
     // ════════════════════════════════════════════════════════════════════════
 

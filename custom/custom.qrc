@@ -19,6 +19,8 @@
         <file alias="TaraPlanOverlay.qml">res/QML/TaraPlanOverlay.qml</file>
         <!-- Preflight checklist (ArduCopter/SIYI) -->
         <file alias="TaraArduCopterChecklist.qml">res/QML/TaraArduCopterChecklist.qml</file>
+        <!-- Flight insights diagnostic panel -->
+        <file alias="TaraFlightInsights.qml">res/QML/TaraFlightInsights.qml</file>
     </qresource>
 
     <!-- TARA QML overrides -->
