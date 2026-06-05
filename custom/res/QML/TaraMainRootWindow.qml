@@ -239,6 +239,16 @@ ApplicationWindow {
         visible:        false
     }
 
+    // TARA Plan Overlay — mission stats + template launcher
+    TaraPlanOverlay {
+        anchors.top:    parent.top
+        anchors.bottom: parent.bottom
+        anchors.left:   taraSidebar.visible ? taraSidebar.right : parent.left
+        anchors.right:  parent.right
+        z:              QGroundControl.zOrderWidgets
+        visible:        planView.visible
+    }
+
     // ── Tool drawer (Setup / Settings / Analyze) ──────────────────────────────
     Drawer {
         id:             toolDrawer
