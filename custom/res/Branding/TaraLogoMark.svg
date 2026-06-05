@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40">
+  <!-- TARA UAV mark — top-view multirotor crosshair -->
+  <!-- Vertical arm -->
+  <rect x="17" y="0" width="6" height="40" rx="2" fill="#1A6FBB"/>
+  <!-- Horizontal arm -->
+  <rect x="0" y="17" width="40" height="6" rx="2" fill="#1A6FBB"/>
+  <!-- Center dot -->
+  <circle cx="20" cy="20" r="4" fill="#00D4AA"/>
+  <!-- Motor position dots -->
+  <circle cx="5"  cy="5"  r="3" fill="#2E8FE0" opacity="0.8"/>
+  <circle cx="35" cy="5"  r="3" fill="#2E8FE0" opacity="0.8"/>
+  <circle cx="5"  cy="35" r="3" fill="#2E8FE0" opacity="0.8"/>
+  <circle cx="35" cy="35" r="3" fill="#2E8FE0" opacity="0.8"/>
+</svg>

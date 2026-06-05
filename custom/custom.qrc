@@ -1,0 +1,21 @@
+<RCC>
+    <!-- TARA Branding assets (replace QGC logos) -->
+    <qresource prefix="/res">
+        <file alias="QGCLogoBlack">res/Branding/TaraLogoFull.svg</file>
+        <file alias="QGCLogoFull">res/Branding/TaraLogoFull.svg</file>
+        <file alias="QGCLogoWhite">res/Branding/TaraLogoFull.svg</file>
+        <file alias="QGCLogoArrow">res/Branding/TaraLogoMark.svg</file>
+    </qresource>
+
+    <!-- TARA brand resource prefix — accessed as qrc:/Tara/... -->
+    <qresource prefix="/Tara">
+        <file alias="TaraLogoFull">res/Branding/TaraLogoFull.svg</file>
+        <file alias="TaraLogoMark">res/Branding/TaraLogoMark.svg</file>
+    </qresource>
+
+    <!-- TARA QML overrides -->
+    <qresource prefix="/qml">
+        <!-- Replace the custom layer hook with TARA's HUD overlay -->
+        <file alias="QGroundControl/FlightDisplay/FlyViewCustomLayer.qml">res/QML/TaraFlyViewCustomLayer.qml</file>
+    </qresource>
+</RCC>
