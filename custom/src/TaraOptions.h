@@ -31,6 +31,7 @@ public:
     QColor           toolbarBackgroundLight    () const override;
     QColor           toolbarBackgroundDark     () const override;
     QGCFlyViewOptions* flyViewOptions          ()       override;
+    QUrl             preFlightChecklistUrl     () const override;
 
 private:
     TaraFlyViewOptions* _flyViewOptions = nullptr;

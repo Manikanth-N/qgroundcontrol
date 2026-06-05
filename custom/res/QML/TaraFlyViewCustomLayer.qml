@@ -41,7 +41,7 @@ Item {
     property var  _activeVehicle:   QGroundControl.multiVehicleManager.activeVehicle
     property bool _vehicleActive:   _activeVehicle !== null && _activeVehicle !== undefined
     property real _margins:         ScreenTools.defaultFontPixelWidth * 0.75
-    property real _statusBarHeight: ScreenTools.defaultFontPixelHeight * 3.0
+    property real _statusBarHeight: ScreenTools.defaultFontPixelHeight * (_vehicleActive ? 4.2 : 3.0)
     property real _panelWidth:      ScreenTools.defaultFontPixelWidth  * 22
 
     // TARA brand colours (self-contained — no dependency on QGCPalette branding)
@@ -86,22 +86,25 @@ Item {
         anchors.top:              parent.top
         anchors.topMargin:        _margins + parentToolInsets.topEdgeCenterInset
         anchors.horizontalCenter: parent.horizontalCenter
-        width:                    statusRow.implicitWidth + ScreenTools.defaultFontPixelWidth * 3
+        width:                    Math.max(statusRow.implicitWidth, healthRow.implicitWidth) + ScreenTools.defaultFontPixelWidth * 3
         height:                   _statusBarHeight
-        radius:                   height * 0.5
+        radius:                   ScreenTools.defaultFontPixelHeight * 0.6
         color:                    Qt.rgba(0.07, 0.11, 0.15, 0.85)
         border.color:             Qt.rgba(1, 1, 1, 0.06)
         border.width:             1
         visible:                  true
         z:                        QGroundControl.zOrderTopMost
 
-        // Subtle glow when vehicle is active
         layer.enabled: _vehicleActive
-        layer.effect: null  // Avoid ShaderEffect dependency — pure Rectangle approach
+        layer.effect: null
+
+        Column {
+            anchors.centerIn: parent
+            spacing:          ScreenTools.defaultFontPixelHeight * 0.2
 
         Row {
             id:             statusRow
-            anchors.centerIn: parent
+            anchors.horizontalCenter: parent.horizontalCenter
             spacing:        ScreenTools.defaultFontPixelWidth * 1.5
 
             // ── Vehicle callsign / connection status ───────────────────────
@@ -204,7 +207,35 @@ Item {
                     return _colorSignal
                 }
             }
+        }   // statusRow
+
+        // ── Sensor health dots — visible only when vehicle connected ──────────
+        Row {
+            id:               healthRow
+            visible:          _vehicleActive
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing:          ScreenTools.defaultFontPixelWidth * 0.6
+
+            function _sensorOk(bit) {
+                if (!_activeVehicle) return false
+                return (_activeVehicle.sensorsHealthBits & bit) !== 0
+            }
+
+            // Gyro
+            TaraHealthDot { label: "GYR"; healthy: healthRow._sensorOk(Vehicle.SysStatusSensor3dGyro) }
+            // Accel
+            TaraHealthDot { label: "ACC"; healthy: healthRow._sensorOk(Vehicle.SysStatusSensor3dAccel) }
+            // Mag
+            TaraHealthDot { label: "MAG"; healthy: healthRow._sensorOk(Vehicle.SysStatusSensor3dMag)  }
+            // Baro
+            TaraHealthDot { label: "BAR"; healthy: healthRow._sensorOk(Vehicle.SysStatusSensorAbsolutePressure) }
+            // GPS
+            TaraHealthDot { label: "GPS"; healthy: healthRow._sensorOk(Vehicle.SysStatusSensorGPS)    }
+            // AHRS
+            TaraHealthDot { label: "AHRS"; healthy: healthRow._sensorOk(Vehicle.SysStatusSensorAHRS)  }
         }
+
+        }   // Column
     }   // statusDock
 
     // ════════════════════════════════════════════════════════════════════════
@@ -350,6 +381,28 @@ Item {
             color:          _colorText
             font.pixelSize: ScreenTools.smallFontPixelSize
             font.weight:    Font.Medium
+        }
+    }
+
+    // ── Sensor health dot (label + colour dot) ───────────────────────────
+    component TaraHealthDot: Row {
+        property string label:   ""
+        property bool   healthy: false
+        spacing: ScreenTools.defaultFontPixelWidth * 0.2
+
+        Text {
+            text:            label
+            color:           _colorSubtext
+            font.pixelSize:  ScreenTools.smallFontPixelSize * 0.75
+            font.letterSpacing: 0.8
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        Rectangle {
+            width:  ScreenTools.defaultFontPixelHeight * 0.45
+            height: width
+            radius: width * 0.5
+            color:  healthy ? _colorSignal : _colorAlert
+            anchors.verticalCenter: parent.verticalCenter
         }
     }
 

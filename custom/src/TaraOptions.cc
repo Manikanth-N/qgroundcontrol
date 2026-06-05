@@ -37,3 +37,8 @@ QColor TaraOptions::toolbarBackgroundDark() const
 {
     return QColor("#111827");   // TARA Deep Space
 }
+
+QUrl TaraOptions::preFlightChecklistUrl() const
+{
+    return QUrl::fromUserInput(QStringLiteral("qrc:/Tara/TaraArduCopterChecklist.qml"));
+}

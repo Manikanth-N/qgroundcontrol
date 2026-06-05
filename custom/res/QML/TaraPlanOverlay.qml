@@ -117,12 +117,30 @@ Item {
         border.color:           _colorBorder
         border.width:           1
         z:                      QGroundControl.zOrderWidgets
-        visible:                globals.activeVehicle !== null && globals.activeVehicle !== undefined
+        visible:                true
 
         Row {
             id:               actionRow
             anchors.centerIn: parent
             spacing:          ScreenTools.defaultFontPixelWidth * 1.2
+
+            // Load from file
+            TaraActionButton {
+                label:   "📂 OPEN"
+                enabled: true
+                onClicked: loadFileDialog.openForLoad()
+            }
+
+            Rectangle { width: 1; height: parent.height * 0.6; color: Qt.rgba(1,1,1,0.1); anchors.verticalCenter: parent.verticalCenter }
+
+            // Save to file
+            TaraActionButton {
+                label:   "💾 SAVE"
+                enabled: _hasMission
+                onClicked: saveFileDialog.openForSave()
+            }
+
+            Rectangle { width: 1; height: parent.height * 0.6; color: Qt.rgba(1,1,1,0.1); anchors.verticalCenter: parent.verticalCenter }
 
             // Upload to vehicle
             TaraActionButton {
@@ -161,6 +179,35 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // File dialogs — plan load/save
+    QGCFileDialog {
+        id:             loadFileDialog
+        title:          qsTr("Open TARA Plan")
+        planFiles:      true
+        selectExisting: true
+        nameFilters:    globals.planMasterControllerPlanView
+                            ? globals.planMasterControllerPlanView.loadNameFilters
+                            : []
+        onAcceptedForLoad: {
+            if (globals.planMasterControllerPlanView)
+                globals.planMasterControllerPlanView.loadFromFile(file)
+        }
+    }
+
+    QGCFileDialog {
+        id:             saveFileDialog
+        title:          qsTr("Save TARA Plan")
+        planFiles:      true
+        selectExisting: false
+        nameFilters:    globals.planMasterControllerPlanView
+                            ? globals.planMasterControllerPlanView.saveNameFilters
+                            : []
+        onAcceptedForSave: {
+            if (globals.planMasterControllerPlanView)
+                globals.planMasterControllerPlanView.saveToFile(file)
         }
     }
 

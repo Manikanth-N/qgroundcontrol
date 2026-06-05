@@ -17,6 +17,8 @@
         <file alias="TaraSidebar.qml">res/QML/TaraSidebar.qml</file>
         <!-- Plan view overlay — mission stats + template launcher -->
         <file alias="TaraPlanOverlay.qml">res/QML/TaraPlanOverlay.qml</file>
+        <!-- Preflight checklist (ArduCopter/SIYI) -->
+        <file alias="TaraArduCopterChecklist.qml">res/QML/TaraArduCopterChecklist.qml</file>
     </qresource>
 
     <!-- TARA QML overrides -->
