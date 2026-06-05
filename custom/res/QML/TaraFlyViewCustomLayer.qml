@@ -279,19 +279,188 @@ Item {
 
                 TaraDataLabel {
                     label:  "TILT"
-                    value:  _vehicleActive && _activeVehicle.gimbalData
-                             ? _activeVehicle.gimbalData.tilt.rawValue.toFixed(1) + "°"
-                             : "—"
+                    value: {
+                        var g = _vehicleActive ? _activeVehicle.gimbalController.activeGimbal : null
+                        return g ? g.absolutePitch.rawValue.toFixed(1) + "°" : "—"
+                    }
                 }
                 TaraDataLabel {
                     label:  "PAN"
-                    value:  _vehicleActive && _activeVehicle.gimbalData
-                             ? _activeVehicle.gimbalData.pan.rawValue.toFixed(1) + "°"
-                             : "—"
+                    value: {
+                        var g = _vehicleActive ? _activeVehicle.gimbalController.activeGimbal : null
+                        return g ? g.bodyYaw.rawValue.toFixed(1) + "°" : "—"
+                    }
                 }
             }
         }
     }   // gimbalPanel
+
+    // ════════════════════════════════════════════════════════════════════════
+    // FLIGHT ACTION BAR — bottom-centre, TARA-styled arm/flight action buttons
+    // Replaces QGC FlyViewToolStrip action buttons. Uses GuidedActionsController
+    // for safety-checked confirmations (GuidedActionList dialog still appears).
+    // ════════════════════════════════════════════════════════════════════════
+    Row {
+        id: flightActionsBar
+        anchors.bottom:           parent.bottom
+        anchors.bottomMargin:     parentToolInsets.bottomEdgeCenterInset + _margins * 3
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing:                  ScreenTools.defaultFontPixelWidth * 0.8
+        z:                        QGroundControl.zOrderWidgets
+        visible:                  _vehicleActive
+
+        property var _gc: globals.guidedControllerFlyView
+
+        // ── ARM ──────────────────────────────────────────────────────────────
+        Rectangle {
+            visible:       flightActionsBar._gc.showArm
+            width:         _armLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
+            height:        _armLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            radius:        height * 0.5
+            color:         Qt.rgba(0.94, 0.27, 0.27, 0.15)
+            border.color:  _colorAlert
+            border.width:  1
+
+            Text {
+                id:              _armLabel
+                anchors.centerIn: parent
+                text:            qsTr("ARM")
+                color:           _colorAlert
+                font.pixelSize:  ScreenTools.smallFontPixelSize
+                font.weight:     Font.Bold
+                font.letterSpacing: 1.5
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionArm) }
+            }
+        }
+
+        // ── DISARM ───────────────────────────────────────────────────────────
+        Rectangle {
+            visible:       flightActionsBar._gc.showDisarm
+            width:         _disarmLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
+            height:        _disarmLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            radius:        height * 0.5
+            color:         Qt.rgba(0.07, 0.11, 0.15, 0.82)
+            border.color:  _colorSubtext
+            border.width:  1
+
+            Text {
+                id:              _disarmLabel
+                anchors.centerIn: parent
+                text:            qsTr("DISARM")
+                color:           _colorSubtext
+                font.pixelSize:  ScreenTools.smallFontPixelSize
+                font.weight:     Font.Medium
+                font.letterSpacing: 1.5
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionDisarm) }
+            }
+        }
+
+        // ── TAKEOFF ──────────────────────────────────────────────────────────
+        Rectangle {
+            visible:       flightActionsBar._gc.showTakeoff
+            width:         _takeoffLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
+            height:        _takeoffLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            radius:        height * 0.5
+            color:         Qt.rgba(0.1, 0.44, 0.73, 0.15)
+            border.color:  _colorHorizon
+            border.width:  1
+
+            Text {
+                id:              _takeoffLabel
+                anchors.centerIn: parent
+                text:            qsTr("TAKEOFF")
+                color:           _colorHorizon
+                font.pixelSize:  ScreenTools.smallFontPixelSize
+                font.weight:     Font.Medium
+                font.letterSpacing: 1.5
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionTakeoff) }
+            }
+        }
+
+        // ── LAND ─────────────────────────────────────────────────────────────
+        Rectangle {
+            visible:       flightActionsBar._gc.showLand
+            width:         _landLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
+            height:        _landLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            radius:        height * 0.5
+            color:         Qt.rgba(0.96, 0.62, 0.04, 0.15)
+            border.color:  _colorWarning
+            border.width:  1
+
+            Text {
+                id:              _landLabel
+                anchors.centerIn: parent
+                text:            qsTr("LAND")
+                color:           _colorWarning
+                font.pixelSize:  ScreenTools.smallFontPixelSize
+                font.weight:     Font.Medium
+                font.letterSpacing: 1.5
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionLand) }
+            }
+        }
+
+        // ── RTL ──────────────────────────────────────────────────────────────
+        Rectangle {
+            visible:       flightActionsBar._gc.showRTL
+            width:         _rtlLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
+            height:        _rtlLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            radius:        height * 0.5
+            color:         Qt.rgba(0.18, 0.56, 0.88, 0.15)
+            border.color:  "#2E8FE0"
+            border.width:  1
+
+            Text {
+                id:              _rtlLabel
+                anchors.centerIn: parent
+                text:            qsTr("RTL")
+                color:           "#2E8FE0"
+                font.pixelSize:  ScreenTools.smallFontPixelSize
+                font.weight:     Font.Medium
+                font.letterSpacing: 1.5
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionRTL) }
+            }
+        }
+
+        // ── PAUSE ────────────────────────────────────────────────────────────
+        Rectangle {
+            visible:       flightActionsBar._gc.showPause
+            width:         _pauseLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
+            height:        _pauseLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            radius:        height * 0.5
+            color:         Qt.rgba(0.55, 0.60, 0.69, 0.15)
+            border.color:  _colorSubtext
+            border.width:  1
+
+            Text {
+                id:              _pauseLabel
+                anchors.centerIn: parent
+                text:            qsTr("PAUSE")
+                color:           _colorSubtext
+                font.pixelSize:  ScreenTools.smallFontPixelSize
+                font.weight:     Font.Medium
+                font.letterSpacing: 1.5
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionPause) }
+            }
+        }
+    }   // flightActionsBar
 
     // ════════════════════════════════════════════════════════════════════════
     // TARA branding watermark — bottom-right corner, subtle
@@ -331,14 +500,15 @@ Item {
         }
     }
 
-    TaraFlightInsights {
+    Loader {
         id:                 insightsPanel
+        source:             "qrc:/qml/QGroundControl/FlightDisplay/TaraFlightInsights.qml"
+        active:             _insightsPanelOpen && _vehicleActive
         anchors.top:        statusDock.bottom
         anchors.topMargin:  _margins
         anchors.horizontalCenter: statusDock.horizontalCenter
         width:              ScreenTools.defaultFontPixelWidth * 38
         height:             ScreenTools.defaultFontPixelHeight * 22
-        visible:            _insightsPanelOpen && _vehicleActive
         z:                  QGroundControl.zOrderTopMost
     }
 

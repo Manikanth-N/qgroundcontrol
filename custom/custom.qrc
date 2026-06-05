@@ -7,27 +7,27 @@
         <file alias="QGCLogoArrow">res/Branding/TaraLogoMark.svg</file>
     </qresource>
 
-    <!-- TARA brand resource prefix — accessed as qrc:/Tara/... -->
+    <!-- TARA brand assets — SVG logos only, accessed as qrc:/Tara/TaraLogoFull etc.
+         QML files are NOT registered here to avoid duplicate physical-file qmlcachegen targets. -->
     <qresource prefix="/Tara">
         <file alias="TaraLogoFull">res/Branding/TaraLogoFull.svg</file>
         <file alias="TaraLogoMark">res/Branding/TaraLogoMark.svg</file>
-        <!-- Root window — loaded by TaraPlugin::createRootWindow() -->
-        <file alias="TaraMainRootWindow.qml">res/QML/TaraMainRootWindow.qml</file>
-        <!-- Left sidebar navigation — used by TaraMainRootWindow -->
-        <file alias="TaraSidebar.qml">res/QML/TaraSidebar.qml</file>
-        <!-- Plan view overlay — mission stats + template launcher -->
-        <file alias="TaraPlanOverlay.qml">res/QML/TaraPlanOverlay.qml</file>
-        <!-- Preflight checklist (ArduCopter/SIYI) -->
-        <file alias="TaraArduCopterChecklist.qml">res/QML/TaraArduCopterChecklist.qml</file>
-        <!-- Flight insights diagnostic panel -->
-        <file alias="TaraFlightInsights.qml">res/QML/TaraFlightInsights.qml</file>
-        <!-- Fleet management panel -->
-        <file alias="TaraFleetPanel.qml">res/QML/TaraFleetPanel.qml</file>
     </qresource>
 
-    <!-- TARA QML overrides -->
+    <!-- TARA QML files under /qml prefix so they are siblings of PlanView, MainRootWindow, etc.
+         QML type resolution is directory-scoped: a file at qrc:/qml/ can reference types in the
+         same qrc:/qml/ directory as unqualified names. The /Tara/ prefix entries above are kept
+         for explicit qrc:/Tara/... URL references (logos, etc.). -->
     <qresource prefix="/qml">
-        <!-- Replace the custom layer hook with TARA's HUD overlay -->
+        <!-- TARA root window + its direct type dependencies (must be siblings of PlanView) -->
+        <file alias="TaraMainRootWindow.qml">res/QML/TaraMainRootWindow.qml</file>
+        <file alias="TaraSidebar.qml">res/QML/TaraSidebar.qml</file>
+        <file alias="TaraPlanOverlay.qml">res/QML/TaraPlanOverlay.qml</file>
+        <file alias="TaraArduCopterChecklist.qml">res/QML/TaraArduCopterChecklist.qml</file>
+        <file alias="TaraFleetPanel.qml">res/QML/TaraFleetPanel.qml</file>
+        <!-- FlyViewCustomLayer + FlyViewWidgetLayer overrides + TaraFlightInsights (colocated in FlightDisplay/) -->
         <file alias="QGroundControl/FlightDisplay/FlyViewCustomLayer.qml">res/QML/TaraFlyViewCustomLayer.qml</file>
+        <file alias="QGroundControl/FlightDisplay/FlyViewWidgetLayer.qml">res/QML/TaraFlyViewWidgetLayer.qml</file>
+        <file alias="QGroundControl/FlightDisplay/TaraFlightInsights.qml">res/QML/TaraFlightInsights.qml</file>
     </qresource>
 </RCC>

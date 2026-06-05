@@ -186,7 +186,6 @@ Item {
     QGCFileDialog {
         id:             loadFileDialog
         title:          qsTr("Open TARA Plan")
-        planFiles:      true
         selectExisting: true
         nameFilters:    globals.planMasterControllerPlanView
                             ? globals.planMasterControllerPlanView.loadNameFilters
@@ -200,7 +199,6 @@ Item {
     QGCFileDialog {
         id:             saveFileDialog
         title:          qsTr("Save TARA Plan")
-        planFiles:      true
         selectExisting: false
         nameFilters:    globals.planMasterControllerPlanView
                             ? globals.planMasterControllerPlanView.saveNameFilters

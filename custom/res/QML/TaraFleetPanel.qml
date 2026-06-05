@@ -83,28 +83,33 @@ Rectangle {
         Rectangle { width: parent.width; height: 1; color: _colorBorder; visible: _count > 0 }
 
         // ── GCS heartbeat toggle ──────────────────────────────────────────────
-        Row {
-            spacing: ScreenTools.defaultFontPixelWidth * 0.8
-            visible: true
+        Item {
+            width:  _hbRow.implicitWidth
+            height: _hbRow.implicitHeight
 
-            Rectangle {
-                width:  ScreenTools.defaultFontPixelHeight * 0.8
-                height: width
-                radius: width * 0.5
-                color:  _mgr.gcsHeartBeatEnabled ? _colorSignal : _colorSubtext
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            Text {
-                text:            "GCS Heartbeat: " + (_mgr.gcsHeartBeatEnabled ? "ON" : "OFF")
-                color:           _colorSubtext
-                font.pixelSize:  ScreenTools.smallFontPixelSize * 0.85
-                anchors.verticalCenter: parent.verticalCenter
+            Row {
+                id:      _hbRow
+                spacing: ScreenTools.defaultFontPixelWidth * 0.8
+
+                Rectangle {
+                    width:  ScreenTools.defaultFontPixelHeight * 0.8
+                    height: width
+                    radius: width * 0.5
+                    color:  _mgr.gcsHeartBeatEnabled ? _colorSignal : _colorSubtext
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Text {
+                    text:           "GCS Heartbeat: " + (_mgr.gcsHeartBeatEnabled ? "ON" : "OFF")
+                    color:          _colorSubtext
+                    font.pixelSize: ScreenTools.smallFontPixelSize * 0.85
+                    anchors.verticalCenter: parent.verticalCenter
+                }
             }
 
             MouseArea {
-                anchors.fill: parent
+                anchors.fill:    parent
                 anchors.margins: -ScreenTools.defaultFontPixelWidth
-                onClicked: _mgr.gcsHeartBeatEnabled = !_mgr.gcsHeartBeatEnabled
+                onClicked:       _mgr.gcsHeartBeatEnabled = !_mgr.gcsHeartBeatEnabled
             }
         }
     }

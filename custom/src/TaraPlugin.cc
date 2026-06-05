@@ -53,7 +53,7 @@ QString TaraPlugin::brandImageOutdoor() const
 
 void TaraPlugin::createRootWindow(QQmlApplicationEngine* qmlEngine)
 {
-    qmlEngine->load(QUrl(QStringLiteral("qrc:/Tara/TaraMainRootWindow.qml")));
+    qmlEngine->load(QUrl(QStringLiteral("qrc:/qml/TaraMainRootWindow.qml")));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
