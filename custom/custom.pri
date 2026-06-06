@@ -33,14 +33,25 @@ CONFIG += QGC_DISABLE_PX4_PLUGIN_FACTORY
 
 # ─── Custom plugin class ─────────────────────────────────────────────────────
 INCLUDEPATH += $$PWD/src
+INCLUDEPATH += $$PWD/src/SiYi
 
 SOURCES += \
     $$PWD/src/TaraPlugin.cc \
-    $$PWD/src/TaraOptions.cc
+    $$PWD/src/TaraOptions.cc \
+    $$PWD/src/SiYi/SiYi.cc \
+    $$PWD/src/SiYi/SiYiCamera.cc \
+    $$PWD/src/SiYi/SiYiCrcApi.cc \
+    $$PWD/src/SiYi/SiYiTcpClient.cc \
+    $$PWD/src/SiYi/SiYiTransmitter.cc
 
 HEADERS += \
     $$PWD/src/TaraPlugin.h \
-    $$PWD/src/TaraOptions.h
+    $$PWD/src/TaraOptions.h \
+    $$PWD/src/SiYi/SiYi.h \
+    $$PWD/src/SiYi/SiYiCamera.h \
+    $$PWD/src/SiYi/SiYiCrcApi.h \
+    $$PWD/src/SiYi/SiYiTcpClient.h \
+    $$PWD/src/SiYi/SiYiTransmitter.h
 
 # ─── Custom resources ────────────────────────────────────────────────────────
 RESOURCES += $$PWD/custom.qrc

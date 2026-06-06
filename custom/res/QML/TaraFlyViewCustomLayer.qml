@@ -66,7 +66,7 @@ Item {
         topEdgeLeftInset:       parentToolInsets.topEdgeLeftInset
         topEdgeRightInset:      parentToolInsets.topEdgeRightInset
         // We add a gimbal panel at bottom-left
-        bottomEdgeLeftInset:    gimbalPanel.visible ? gimbalPanel.height + _margins * 2 : parentToolInsets.bottomEdgeLeftInset
+        bottomEdgeLeftInset:    (gimbalPanel.item && gimbalPanel.item.implicitHeight > 0) ? gimbalPanel.item.implicitHeight + _margins * 2 : parentToolInsets.bottomEdgeLeftInset
         bottomEdgeCenterInset:  parentToolInsets.bottomEdgeCenterInset
         bottomEdgeRightInset:   parentToolInsets.bottomEdgeRightInset
         leftEdgeTopInset:       parentToolInsets.leftEdgeTopInset
@@ -207,6 +207,30 @@ Item {
                     return _colorSignal
                 }
             }
+
+            TaraDivider { visible: _vehicleActive }
+
+            // ── Link RSSI ─────────────────────────────────────────────────────
+            TaraStatusChip {
+                visible:    _vehicleActive
+                iconText:   "▲▼"
+                iconColor:  rssiColor()
+                valueText: {
+                    if (!_vehicleActive) return "—"
+                    var r = _activeVehicle.telemetryLRSSI
+                    return (r !== 0) ? r + " dB" : "—"
+                }
+                valueColor: rssiColor()
+
+                function rssiColor() {
+                    if (!_vehicleActive) return _colorSubtext
+                    var r = _activeVehicle.telemetryLRSSI
+                    if (r === 0)   return _colorSubtext
+                    if (r < -85)   return _colorAlert
+                    if (r < -75)   return _colorWarning
+                    return _colorSignal
+                }
+            }
         }   // statusRow
 
         // ── Sensor health dots — visible only when vehicle connected ──────────
@@ -239,61 +263,18 @@ Item {
     }   // statusDock
 
     // ════════════════════════════════════════════════════════════════════════
-    // GIMBAL / CAMERA PANEL — bottom-left
-    // Shows SIYI gimbal angles + quick camera actions
+    // GIMBAL / CAMERA PANEL — bottom-left, powered by SiYi backend
     // ════════════════════════════════════════════════════════════════════════
-    Rectangle {
+    Loader {
         id: gimbalPanel
+        source:               "qrc:/qml/QGroundControl/FlightDisplay/TaraSiYiCameraPanel.qml"
+        active:               true
         anchors.left:         parent.left
         anchors.leftMargin:   parentToolInsets.leftEdgeBottomInset + _margins
         anchors.bottom:       parent.bottom
         anchors.bottomMargin: parentToolInsets.bottomEdgeLeftInset + _margins
-        width:                gimbalColumn.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
-        height:               gimbalColumn.implicitHeight + ScreenTools.defaultFontPixelHeight * 1.2
-        radius:               ScreenTools.defaultFontPixelWidth * 0.75
-        color:                Qt.rgba(0.07, 0.11, 0.15, 0.82)
-        border.color:         Qt.rgba(1, 1, 1, 0.06)
-        border.width:         1
-        visible:              _vehicleActive
         z:                    QGroundControl.zOrderWidgets
-
-        Column {
-            id:                  gimbalColumn
-            anchors.centerIn:    parent
-            spacing:             ScreenTools.defaultFontPixelHeight * 0.4
-
-            // Panel header
-            Row {
-                spacing: ScreenTools.defaultFontPixelWidth * 0.5
-                Text {
-                    text:  "◫ CAMERA"
-                    color: _colorHorizon
-                    font.pixelSize:  ScreenTools.smallFontPixelSize
-                    font.letterSpacing: 1.5
-                }
-            }
-
-            // Gimbal angle readouts
-            Row {
-                spacing: ScreenTools.defaultFontPixelWidth * 1.5
-
-                TaraDataLabel {
-                    label:  "TILT"
-                    value: {
-                        var g = _vehicleActive ? _activeVehicle.gimbalController.activeGimbal : null
-                        return g ? g.absolutePitch.rawValue.toFixed(1) + "°" : "—"
-                    }
-                }
-                TaraDataLabel {
-                    label:  "PAN"
-                    value: {
-                        var g = _vehicleActive ? _activeVehicle.gimbalController.activeGimbal : null
-                        return g ? g.bodyYaw.rawValue.toFixed(1) + "°" : "—"
-                    }
-                }
-            }
-        }
-    }   // gimbalPanel
+    }
 
     // ════════════════════════════════════════════════════════════════════════
     // FLIGHT ACTION BAR — bottom-centre, TARA-styled arm/flight action buttons
@@ -458,6 +439,31 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionPause) }
+            }
+        }
+
+        // ── HOLD ─────────────────────────────────────────────────────────────
+        Rectangle {
+            visible:       flightActionsBar._gc.showHold
+            width:         _holdLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
+            height:        _holdLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            radius:        height * 0.5
+            color:         Qt.rgba(0.0, 0.83, 0.67, 0.12)
+            border.color:  _colorSignal
+            border.width:  1
+
+            Text {
+                id:              _holdLabel
+                anchors.centerIn: parent
+                text:            qsTr("HOLD")
+                color:           _colorSignal
+                font.pixelSize:  ScreenTools.smallFontPixelSize
+                font.weight:     Font.Medium
+                font.letterSpacing: 1.5
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionHold) }
             }
         }
     }   // flightActionsBar

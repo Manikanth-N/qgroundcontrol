@@ -6,6 +6,10 @@
 #include "AppMessages.h"
 #include "QmlComponentInfo.h"
 
+#include "SiYi/SiYi.h"
+#include "SiYi/SiYiCamera.h"
+#include "SiYi/SiYiTransmitter.h"
+
 #include <QtQml>
 #include <QQmlEngine>
 #include <QQmlApplicationEngine>
@@ -21,6 +25,12 @@ TaraPlugin::TaraPlugin(QGCApplication* app, QGCToolbox* toolbox)
 {
     _options = new TaraOptions(this, this);
     _showAdvancedUI = false;
+
+    static const char* kRefOnly = "SiYi types are reference-only";
+    qmlRegisterSingletonType<SiYi>("SiYi.Object", 1, 0, "SiYi",
+        [](QQmlEngine*, QJSEngine*) -> QObject* { return SiYi::instance(); });
+    qmlRegisterUncreatableType<SiYiCamera>("SiYi.Object", 1, 0, "SiYiCamera", kRefOnly);
+    qmlRegisterUncreatableType<SiYiTransmitter>("SiYi.Object", 1, 0, "SiYiTransmitter", kRefOnly);
 }
 
 TaraPlugin::~TaraPlugin()

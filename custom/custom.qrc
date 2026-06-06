@@ -14,6 +14,37 @@
         <file alias="TaraLogoMark">res/Branding/TaraLogoMark.svg</file>
     </qresource>
 
+    <!-- SiYi camera/gimbal icon assets, accessed as qrc:/resources/SiYi/xxx.svg -->
+    <qresource prefix="/resources/SiYi">
+        <file alias="Ai.svg">res/SiYi/Ai.svg</file>
+        <file alias="AiGreen.svg">res/SiYi/AiGreen.svg</file>
+        <file alias="AiRed.svg">res/SiYi/AiRed.svg</file>
+        <file alias="buttonRight.svg">res/SiYi/buttonRight.svg</file>
+        <file alias="empty.png">res/SiYi/empty.png</file>
+        <file alias="expend.svg">res/SiYi/expend.svg</file>
+        <file alias="far.svg">res/SiYi/far.svg</file>
+        <file alias="farGreen.svg">res/SiYi/farGreen.svg</file>
+        <file alias="LaserDistance.svg">res/SiYi/LaserDistance.svg</file>
+        <file alias="LaserDistanceGreen.svg">res/SiYi/LaserDistanceGreen.svg</file>
+        <file alias="nav.svg">res/SiYi/nav.svg</file>
+        <file alias="NavGreen.svg">res/SiYi/NavGreen.svg</file>
+        <file alias="NavRed.svg">res/SiYi/NavRed.svg</file>
+        <file alias="neer.svg">res/SiYi/neer.svg</file>
+        <file alias="neerGreen.svg">res/SiYi/neerGreen.svg</file>
+        <file alias="Photo.svg">res/SiYi/Photo.svg</file>
+        <file alias="PhotoGreen.svg">res/SiYi/PhotoGreen.svg</file>
+        <file alias="Reset.svg">res/SiYi/Reset.svg</file>
+        <file alias="ResetGreen.svg">res/SiYi/ResetGreen.svg</file>
+        <file alias="Stop.svg">res/SiYi/Stop.svg</file>
+        <file alias="Video.svg">res/SiYi/Video.svg</file>
+        <file alias="VideoGreen.svg">res/SiYi/VideoGreen.svg</file>
+        <file alias="ZoomIn.svg">res/SiYi/ZoomIn.svg</file>
+        <file alias="ZoomInGreen.svg">res/SiYi/ZoomInGreen.svg</file>
+        <file alias="ZoomOut.svg">res/SiYi/ZoomOut.svg</file>
+        <file alias="ZoomOutGreen.svg">res/SiYi/ZoomOutGreen.svg</file>
+        <file alias="+.svg">res/SiYi/+.svg</file>
+    </qresource>
+
     <!-- TARA QML files under /qml prefix so they are siblings of PlanView, MainRootWindow, etc.
          QML type resolution is directory-scoped: a file at qrc:/qml/ can reference types in the
          same qrc:/qml/ directory as unqualified names. The /Tara/ prefix entries above are kept
@@ -29,5 +60,7 @@
         <file alias="QGroundControl/FlightDisplay/FlyViewCustomLayer.qml">res/QML/TaraFlyViewCustomLayer.qml</file>
         <file alias="QGroundControl/FlightDisplay/FlyViewWidgetLayer.qml">res/QML/TaraFlyViewWidgetLayer.qml</file>
         <file alias="QGroundControl/FlightDisplay/TaraFlightInsights.qml">res/QML/TaraFlightInsights.qml</file>
+        <!-- SIYI camera panel (colocated so FlyViewCustomLayer can import it as a sibling) -->
+        <file alias="QGroundControl/FlightDisplay/TaraSiYiCameraPanel.qml">res/QML/TaraSiYiCameraPanel.qml</file>
     </qresource>
 </RCC>

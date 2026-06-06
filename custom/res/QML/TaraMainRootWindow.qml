@@ -215,7 +215,7 @@ ApplicationWindow {
         anchors.left:   parent.left
         anchors.top:    parent.top
         anchors.bottom: parent.bottom
-        width:          ScreenTools.defaultFontPixelWidth * 7
+        width:          Math.max(ScreenTools.defaultFontPixelWidth * 7, 56)
         z:              QGroundControl.zOrderTopMost + 1
         currentView:    toolDrawer.visible ? 2 : toolbar.currentToolbar
         visible:        !(QGroundControl.videoManager.fullScreen && flightView.visible)
@@ -267,48 +267,103 @@ ApplicationWindow {
 
         onClosed: { toolDrawer.toolSource = "" }
 
+        // TARA-branded drawer header — replaces QGC paper-plane toolbar
         Rectangle {
             id:             toolDrawerToolbar
             anchors.left:   parent.left
             anchors.right:  parent.right
             anchors.top:    parent.top
             height:         ScreenTools.toolbarHeight
-            color:          qgcPal.toolbarBackground
+            color:          "#0A0E1A"
 
-            RowLayout {
-                anchors.leftMargin: ScreenTools.defaultFontPixelWidth
-                anchors.left:       parent.left
-                anchors.top:        parent.top
-                anchors.bottom:     parent.bottom
-                spacing:            ScreenTools.defaultFontPixelWidth
-
-                QGCColoredImage {
-                    id:          backIcon
-                    width:       ScreenTools.defaultFontPixelHeight * 2
-                    height:      ScreenTools.defaultFontPixelHeight * 2
-                    fillMode:    Image.PreserveAspectFit
-                    mipmap:      true
-                    color:       qgcPal.text
-                }
-                QGCLabel { id: backTextLabel; text: qsTr("Back") }
-                QGCLabel { font.pointSize: ScreenTools.largeFontPointSize; text: "<" }
-                QGCColoredImage {
-                    id:          toolIcon
-                    width:       ScreenTools.defaultFontPixelHeight * 2
-                    height:      ScreenTools.defaultFontPixelHeight * 2
-                    fillMode:    Image.PreserveAspectFit
-                    mipmap:      true
-                    color:       qgcPal.text
-                }
-                QGCLabel { id: toolbarDrawerText; font.pointSize: ScreenTools.largeFontPointSize }
-            }
-
-            QGCMouseArea {
+            // Left accent bar matching sidebar style
+            Rectangle {
+                anchors.left:   parent.left
                 anchors.top:    parent.top
                 anchors.bottom: parent.bottom
-                x:              parent.mapFromItem(backIcon, backIcon.x, backIcon.y).x
-                width:          (backTextLabel.x + backTextLabel.width) - backIcon.x
-                onClicked:      toolDrawer.visible = false
+                width:          2
+                color:          "#1A6FBB"
+            }
+
+            // Back button — left side
+            Rectangle {
+                id:             taraBackBtn
+                anchors.left:   parent.left
+                anchors.leftMargin: 10
+                anchors.verticalCenter: parent.verticalCenter
+                width:          ScreenTools.defaultFontPixelHeight * 5
+                height:         ScreenTools.defaultFontPixelHeight * 2
+                color:          backBtnMa.containsMouse ? "#1E2A3A" : "transparent"
+                radius:         4
+
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 4
+                    Text {
+                        text:           "←"
+                        color:          "#8B98B0"
+                        font.pixelSize: ScreenTools.defaultFontPixelHeight * 1.1
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    Text {
+                        id:             backTextLabel
+                        text:           qsTr("Back")
+                        color:          "#8B98B0"
+                        font.pixelSize: ScreenTools.defaultFontPixelHeight * 0.9
+                        font.letterSpacing: 0.5
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                }
+
+                MouseArea {
+                    id:           backBtnMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked:    toolDrawer.visible = false
+                }
+            }
+
+            // Divider
+            Rectangle {
+                anchors.left:           taraBackBtn.right
+                anchors.leftMargin:     ScreenTools.defaultFontPixelWidth
+                anchors.verticalCenter: parent.verticalCenter
+                width:  1
+                height: parent.height * 0.4
+                color:  "#1E2A3A"
+            }
+
+            // Tool icon + title — center
+            Row {
+                anchors.left:           taraBackBtn.right
+                anchors.leftMargin:     ScreenTools.defaultFontPixelWidth * 3
+                anchors.verticalCenter: parent.verticalCenter
+                spacing:                ScreenTools.defaultFontPixelWidth * 0.75
+
+                // Keep alias-compatible image placeholders (zero-size, invisible)
+                QGCColoredImage {
+                    id:      backIcon
+                    width:   0; height: 0; visible: false
+                    fillMode: Image.PreserveAspectFit
+                    color:   "transparent"
+                }
+                QGCColoredImage {
+                    id:      toolIcon
+                    width:   ScreenTools.defaultFontPixelHeight * 1.5
+                    height:  ScreenTools.defaultFontPixelHeight * 1.5
+                    fillMode: Image.PreserveAspectFit
+                    mipmap:  true
+                    color:   "#1A6FBB"
+                    visible: source != ""
+                }
+                Text {
+                    id:                  toolbarDrawerText
+                    text:                ""
+                    color:               "#F0F4FF"
+                    font.pixelSize:      ScreenTools.defaultFontPixelHeight * 1.05
+                    font.letterSpacing:  0.8
+                    anchors.verticalCenter: parent.verticalCenter
+                }
             }
         }
 
