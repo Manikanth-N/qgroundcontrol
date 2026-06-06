@@ -5,6 +5,7 @@
 #include "SettingsManager.h"
 #include "AppMessages.h"
 #include "QmlComponentInfo.h"
+#include "VideoSettings.h"
 
 #include "SiYi/SiYi.h"
 #include "SiYi/SiYiCamera.h"
@@ -133,7 +134,12 @@ bool TaraPlugin::overrideSettingsGroupVisibility(QString name)
 bool TaraPlugin::adjustSettingMetaData(const QString& settingsGroup,
                                         FactMetaData&  metaData)
 {
-    // Pass through to base — future: hide specific settings per group
+    if (settingsGroup == VideoSettings::settingsGroup) {
+        // Default video stream to disabled — SIYI stream is configured per-mission
+        if (metaData.name() == VideoSettings::streamEnabledName) {
+            metaData.setRawDefaultValue(false);
+        }
+    }
     return QGCCorePlugin::adjustSettingMetaData(settingsGroup, metaData);
 }
 
