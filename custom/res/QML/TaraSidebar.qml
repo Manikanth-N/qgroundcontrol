@@ -189,20 +189,6 @@ Item {
                 color:  _colorBorder
             }
 
-            // ── Version ───────────────────────────────────────────────────
-            Item {
-                width:  parent.width
-                height: ScreenTools.defaultFontPixelHeight * 2.5
-
-                Text {
-                    anchors.centerIn:   parent
-                    text:               "v" + QGroundControl.qgcVersion.split(" ")[0]
-                    color:              _colorSubtext
-                    font.pixelSize:     ScreenTools.smallFontPixelSize * 0.8
-                    font.letterSpacing: 0.5
-                    horizontalAlignment: Text.AlignHCenter
-                }
-            }
         }
     }
 
