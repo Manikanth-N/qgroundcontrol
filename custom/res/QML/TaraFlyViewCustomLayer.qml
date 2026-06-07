@@ -29,32 +29,44 @@ Item {
     property var  _activeVehicle:   QGroundControl.multiVehicleManager.activeVehicle
     property bool _vehicleActive:   _activeVehicle !== null && _activeVehicle !== undefined
     property real _margins:         ScreenTools.defaultFontPixelWidth * 0.75
-    property real _actionPillH:    ScreenTools.defaultFontPixelHeight * 2.6   // 44px+ touch target
-    property real _actionFontSz:   ScreenTools.defaultFontPixelHeight * 0.95  // readable at arm's length
-    property real _statusBarHeight: ScreenTools.defaultFontPixelHeight * (_vehicleActive ? 5.5 : 3.8)
+    property real _actionPillH:  ScreenTools.defaultFontPixelHeight * 2.6
+    property real _actionFontSz: ScreenTools.defaultFontPixelHeight * 0.95
 
-    // ── Phase 7A: Battery drain rate tracking ─────────────────────────────────
-    property real _battPctPrev:    -1
-    property real _battDrainRate:  0      // % per minute, computed from 30-s samples
-    property real _battTimeRemain: -1     // estimated minutes remaining (-1 = unknown)
+    // Sidebar width mirror — used to anchor status dock past sidebar
+    readonly property real _sidebarW: Math.max(ScreenTools.defaultFontPixelWidth * 8, 72)
+    readonly property real _fh:       ScreenTools.defaultFontPixelHeight
+
+    // Status dock height — taller when vehicle connected (room for sensor dots)
+    readonly property real _statusDockH: _fh * (_vehicleActive ? 5.5 : 3.2)
+
+    // ── Rolling 2-minute battery drain tracker ────────────────────────────────
+    property var  _battHistory:       []
+    property real _battMinutesRemain: -1
 
     Timer {
         id: _battTracker
-        interval: 30000
+        interval: 10000   // sample every 10 seconds
         repeat:   true
-        running:  _vehicleActive && _activeVehicle.armed
+        running:  _vehicleActive && _activeVehicle !== null && _activeVehicle.armed
         onTriggered: {
             if (!_vehicleActive) return
             var pct = _activeVehicle.battery.percentRemaining.rawValue
             if (pct < 0) return
-            if (_battPctPrev >= 0) {
-                var delta = _battPctPrev - pct
-                if (delta > 0) {
-                    _battDrainRate  = delta * 2   // % per minute
-                    _battTimeRemain = pct / _battDrainRate
-                }
+            var now = Date.now()
+            _battHistory.push({ ts: now, pct: pct })
+            // Keep last 2 minutes
+            var cutoff = now - 120000
+            _battHistory = _battHistory.filter(function(s) { return s.ts >= cutoff })
+            // Need at least 3 samples for meaningful rate
+            if (_battHistory.length < 3) return
+            var oldest   = _battHistory[0]
+            var elapsedM = (now - oldest.ts) / 60000
+            var drained  = oldest.pct - pct
+            if (elapsedM > 0 && drained > 0) {
+                var ratePerMin     = drained / elapsedM
+                var usableRemain   = pct - 10   // keep 10% RTL reserve
+                _battMinutesRemain = usableRemain / ratePerMin
             }
-            _battPctPrev = pct
         }
     }
 
@@ -63,11 +75,70 @@ Item {
         ignoreUnknownSignals: true
         onArmedChanged: {
             if (_activeVehicle && !_activeVehicle.armed) {
-                _battPctPrev    = -1
-                _battDrainRate  = 0
-                _battTimeRemain = -1
+                _battHistory       = []
+                _battMinutesRemain = -1
             }
         }
+    }
+
+    // ── Battery at landing estimate (mission mode) ────────────────────────────
+    property real _battAtLanding: {
+        if (!_missionActive || _battMinutesRemain < 0 || !_vehicleActive) return -1
+        if (!_missionController) return -1
+        var remainFrac = (_missionTotal - _missionCurrent) / Math.max(1, _missionTotal)
+        var totalMin   = _missionController.missionFlightStatus
+                         ? _missionController.missionFlightStatus.totalTime / 60 : -1
+        if (totalMin < 0 || totalMin < 0.01) return -1
+        var remainMin  = totalMin * remainFrac
+        var pct        = _activeVehicle.battery.percentRemaining.rawValue
+        var usable     = pct - 10
+        var ratePerMin = usable / _battMinutesRemain
+        return Math.max(0, pct - (ratePerMin * remainMin))
+    }
+
+    // ── Alert watchers — fire into mainWindow.alertSystem ─────────────────────
+    property real _battPctAlert: _vehicleActive
+                                  ? _activeVehicle.battery.percentRemaining.rawValue : -1
+    onBattPctAlertChanged: {
+        var AS = mainWindow.alertSystem
+        if (!AS) return
+        var p = _battPctAlert
+        if (!_vehicleActive || p < 0)  { AS.clearTag("battery"); return }
+        if      (p < 10)  AS.add(AS.critical, "Battery " + Math.round(p) + "% · Return to Home immediately", "RTL", "battery")
+        else if (p < 15)  AS.add(AS.warning,  "Battery " + Math.round(p) + "% · Return recommended",        "RTL", "battery")
+        else if (p < 25)  AS.add(AS.caution,  "Battery " + Math.round(p) + "% · Monitor consumption",       "",    "battery")
+        else              AS.clearTag("battery")
+    }
+
+    property int _gpsCntAlert: _vehicleActive ? _activeVehicle.gps.count.rawValue : -1
+    onGpsCntAlertChanged: {
+        var AS = mainWindow.alertSystem
+        if (!AS) return
+        var c = _gpsCntAlert
+        if (!_vehicleActive || c < 0) { AS.clearTag("gps"); return }
+        if      (c < 6)  AS.add(AS.warning,  "GPS " + c + " sat · Position accuracy degraded", "", "gps")
+        else if (c < 9)  AS.add(AS.caution,  "GPS " + c + " sat · Monitor satellite count",    "", "gps")
+        else             AS.clearTag("gps")
+    }
+
+    property int _rssiAlert: _vehicleActive ? _activeVehicle.telemetryLRSSI : 0
+    onRssiAlertChanged: {
+        var AS = mainWindow.alertSystem
+        if (!AS) return
+        var r = _rssiAlert
+        if (!_vehicleActive || r === 0) { AS.clearTag("link"); return }
+        if      (r < -90) AS.add(AS.critical, "Link signal critical · " + r + " dBm",  "", "link")
+        else if (r < -85) AS.add(AS.warning,  "Link weak · " + r + " dBm",              "", "link")
+        else if (r < -75) AS.add(AS.caution,  "Link marginal · " + r + " dBm",          "", "link")
+        else              AS.clearTag("link")
+    }
+
+    onVehicleActiveChanged: {
+        var AS = mainWindow.alertSystem
+        if (!AS || _vehicleActive) return
+        AS.clearTag("battery")
+        AS.clearTag("gps")
+        AS.clearTag("link")
     }
 
     // ── Phase 7A: Readiness score (0–100) ────────────────────────────────────
@@ -144,9 +215,9 @@ Item {
     QGCToolInsets {
         id: _toolInsets
         topEdgeCenterInset:    statusDock.visible
-                                ? (statusDock.height
+                                ? (statusDock.y + statusDock.height
                                    + (_missionActive ? missionProgressStrip.height + _margins : 0)
-                                   + _margins * 2)
+                                   + _margins)
                                 : parentToolInsets.topEdgeCenterInset
         topEdgeLeftInset:      parentToolInsets.topEdgeLeftInset
         topEdgeRightInset:     parentToolInsets.topEdgeRightInset
@@ -164,323 +235,71 @@ Item {
     }
 
     // ════════════════════════════════════════════════════════════════════════
-    // STATUS DOCK — top-centre glassmorphic strip
+    // OPERATIONS CENTER — full-width status dock with 5 adaptive cells
+    // Replaces 9 scattered chips with a structured, 2-second-readable strip.
     // ════════════════════════════════════════════════════════════════════════
     Rectangle {
         id: statusDock
-        anchors.top:              parent.top
-        anchors.topMargin:        _margins + parentToolInsets.topEdgeCenterInset
-        anchors.horizontalCenter: parent.horizontalCenter
-        width:  Math.max(statusRow.implicitWidth, healthRow.implicitWidth) + ScreenTools.defaultFontPixelWidth * 3
-        height: _statusBarHeight
-        radius: ScreenTools.defaultFontPixelHeight * 0.6
-        color:  Qt.rgba(0.07, 0.11, 0.15, 0.85)
-        border.color: Qt.rgba(1, 1, 1, 0.06)
-        border.width: 1
-        visible: true
-        z: QGroundControl.zOrderTopMost
+        anchors.top:        parent.top
+        anchors.topMargin:  _margins + parentToolInsets.topEdgeCenterInset
+        anchors.left:       parent.left
+        anchors.leftMargin: _sidebarW + _margins
+        anchors.right:      parent.right
+        anchors.rightMargin: _margins
+        height:             _statusDockH
+        radius:             _fh * 0.5
+        color:              Qt.rgba(0.07, 0.11, 0.15, 0.88)
+        border.color:       Qt.rgba(1, 1, 1, 0.06)
+        border.width:       1
+        visible:            true
+        z:                  QGroundControl.zOrderTopMost
 
-        layer.enabled: _vehicleActive
-        layer.effect:  null
+        // Alert severity border — pulses for CRITICAL
+        readonly property int  _sev:        mainWindow.alertSystem ? mainWindow.alertSystem.highestSeverity : -1
+        readonly property bool _isCritical: _sev >= 3
 
-        // ── Battery warning border — amber at 15–20% ───────────────────────
         Rectangle {
+            id: _severityBorder
             anchors.fill: parent
             radius:       parent.radius
             color:        "transparent"
-            border.color: _colorWarning
-            border.width: 2
-            visible:      _vehicleActive
-                          && _activeVehicle !== null
-                          && _activeVehicle.battery.percentRemaining.rawValue >= 0
-                          && _activeVehicle.battery.percentRemaining.rawValue >= 15
-                          && _activeVehicle.battery.percentRemaining.rawValue < 20
-        }
+            border.width: parent._sev >= 1 ? 1.5 : 0
+            border.color: {
+                if (parent._sev >= 3) return "#EF4444"
+                if (parent._sev >= 2) return "#F97316"
+                if (parent._sev >= 1) return "#F59E0B"
+                return "transparent"
+            }
+            opacity: _pulse
 
-        // ── Critical battery pulsing alarm border — red below 15% ──────────
-        Rectangle {
-            id: _battAlarmOverlay
-            anchors.fill: parent
-            radius:       parent.radius
-            color:        "transparent"
-            border.color: _colorAlert
-            border.width: 2
-            opacity:      0
-            visible:      _vehicleActive
-                          && _activeVehicle !== null
-                          && _activeVehicle.battery.percentRemaining.rawValue >= 0
-                          && _activeVehicle.battery.percentRemaining.rawValue < 15
-
-            SequentialAnimation on opacity {
-                running: _battAlarmOverlay.visible
+            property real _pulse: 1.0
+            SequentialAnimation on _pulse {
+                running: statusDock._isCritical
                 loops:   Animation.Infinite
-                NumberAnimation { to: 1.0; duration: 500; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 0.2; duration: 500; easing.type: Easing.InOutSine }
+                NumberAnimation { to: 1.0; duration: 400; easing.type: Easing.InOutSine }
+                NumberAnimation { to: 0.3; duration: 400; easing.type: Easing.InOutSine }
             }
+            onRunningChanged: { if (!running) _pulse = 1.0 }
         }
 
-        Column {
-            anchors.centerIn: parent
-            spacing:          ScreenTools.defaultFontPixelHeight * 0.2
-
-            Row {
-                id:      statusRow
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: ScreenTools.defaultFontPixelWidth * 1.5
-
-                // ── Readiness score ────────────────────────────────────────
-                TaraStatusChip {
-                    iconText:  _vehicleActive
-                                ? (_readinessScore >= 80 ? "●" : (_readinessScore >= 50 ? "◉" : "○"))
-                                : "○"
-                    iconColor:  _readinessColor
-                    valueText:  _readinessLabel
-                    valueColor: _readinessColor
-                }
-
-                TaraDivider {}
-
-                // ── Vehicle callsign — only shown when connected ───────────
-                TaraStatusChip {
-                    visible:    _vehicleActive
-                    iconText:   "⬡"
-                    iconColor:  _colorSignal
-                    valueText:  _activeVehicle && _activeVehicle.id > 0 ? "UAV-" + _activeVehicle.id : "LINKED"
-                    valueColor: _colorText
-                }
-
-                TaraDivider { visible: _vehicleActive }
-
-                // ── Flight mode ────────────────────────────────────────────
-                TaraStatusChip {
-                    visible:    _vehicleActive
-                    iconText:   "◈"
-                    iconColor:  _colorHorizon
-                    valueText:  _vehicleActive ? _activeVehicle.flightMode : "—"
-                    valueColor: _colorText
-                    onChipClicked: { if (_vehicleActive) mainWindow.showSetupTool() }
-                }
-
-                TaraDivider { visible: _vehicleActive }
-
-                // ── Altitude AGL ───────────────────────────────────────────
-                TaraStatusChip {
-                    visible:    _vehicleActive
-                    iconText:   "▲"
-                    iconColor:  altColor()
-                    valueText:  _vehicleActive
-                                 ? (_activeVehicle.altitudeRelative.rawValue.toFixed(1) + " m AGL")
-                                 : "—"
-                    valueColor: altColor()
-                    function altColor() {
-                        if (!_vehicleActive) return _colorSubtext
-                        return _activeVehicle.altitudeRelative.rawValue > 100 ? _colorWarning : _colorText
-                    }
-                }
-
-                TaraDivider { visible: _vehicleActive }
-
-                // ── Ground speed ───────────────────────────────────────────
-                TaraStatusChip {
-                    visible:    _vehicleActive
-                    iconText:   "→"
-                    iconColor:  _colorHorizon
-                    valueText:  _vehicleActive
-                                 ? (_activeVehicle.groundSpeed.rawValue.toFixed(1) + " m/s")
-                                 : "—"
-                    valueColor: _colorText
-                }
-
-                TaraDivider { visible: _vehicleActive }
-
-                // ── Battery + time remaining ───────────────────────────────
-                TaraStatusChip {
-                    visible:    _vehicleActive
-                    iconText:   "⚡"
-                    iconColor:  battColor()
-                    valueText: {
-                        if (!_vehicleActive) return "—"
-                        var pct = _activeVehicle.battery.percentRemaining.rawValue
-                        if (pct < 0) return "—"
-                        var base = Math.round(pct) + "%"
-                        if (_battTimeRemain > 0 && _battTimeRemain < 60)
-                            return base + " ·~" + Math.round(_battTimeRemain) + "m"
-                        return base
-                    }
-                    valueColor: battColor()
-                    function battColor() {
-                        if (!_vehicleActive) return _colorSubtext
-                        var pct = _activeVehicle.battery.percentRemaining.rawValue
-                        if (pct < 15) return _colorAlert
-                        if (pct < 30) return _colorWarning
-                        return _colorSignal
-                    }
-                }
-
-                TaraDivider { visible: _vehicleActive }
-
-                // ── GPS sats ───────────────────────────────────────────────
-                TaraStatusChip {
-                    visible:    _vehicleActive
-                    iconText:   "◉"
-                    iconColor:  gpsColor()
-                    valueText:  _vehicleActive
-                                 ? (_activeVehicle.gps.count.rawValue + " sat")
-                                 : "—"
-                    valueColor: gpsColor()
-                    function gpsColor() {
-                        if (!_vehicleActive) return _colorSubtext
-                        var cnt = _activeVehicle.gps.count.rawValue
-                        if (cnt < 6)  return _colorAlert
-                        if (cnt < 10) return _colorWarning
-                        return _colorSignal
-                    }
-                }
-
-                TaraDivider { visible: _vehicleActive }
-
-                // ── Link signal strength ───────────────────────────────────
-                TaraStatusChip {
-                    visible:    _vehicleActive
-                    iconText:   "LINK"
-                    iconColor:  rssiColor()
-                    valueText: {
-                        if (!_vehicleActive) return "—"
-                        var r = _activeVehicle.telemetryLRSSI
-                        if (r === 0)  return "DIRECT"
-                        var pct = Math.max(0, Math.min(100, Math.round((r + 100) * 2)))
-                        return pct + "%"
-                    }
-                    valueColor: rssiColor()
-                    function rssiColor() {
-                        if (!_vehicleActive) return _colorSubtext
-                        var r = _activeVehicle.telemetryLRSSI
-                        if (r === 0)  return _colorSignal
-                        if (r < -85)  return _colorAlert
-                        if (r < -75)  return _colorWarning
-                        return _colorSignal
-                    }
-                }
-
-                TaraDivider { visible: _vehicleActive }
-
-                // ── Wind speed + direction ─────────────────────────────────
-                TaraStatusChip {
-                    visible:    _vehicleActive
-                    iconText:   "WIND"
-                    iconColor:  windColor()
-                    valueText: {
-                        if (!_vehicleActive) return "—"
-                        var windGrp = _activeVehicle.wind
-                        if (!windGrp) return "—"
-                        var spd = windGrp.speed.rawValue
-                        if (isNaN(spd) || spd < 0) return "—"
-                        var dirs = ["N","NE","E","SE","S","SW","W","NW"]
-                        var deg  = windGrp.direction.rawValue
-                        var dStr = (deg >= 0 && !isNaN(deg)) ? dirs[Math.round(deg / 45) % 8] : ""
-                        return spd.toFixed(1) + " m/s" + (dStr ? " " + dStr : "")
-                    }
-                    valueColor: windColor()
-                    function windColor() {
-                        if (!_vehicleActive) return _colorSubtext
-                        var windGrp = _activeVehicle.wind
-                        if (!windGrp) return _colorSubtext
-                        var spd = windGrp.speed.rawValue
-                        if (isNaN(spd) || spd < 0) return _colorSubtext
-                        if (spd > 12) return _colorAlert
-                        if (spd > 8)  return _colorWarning
-                        return _colorText
-                    }
-                }
-            }   // statusRow
-
-            // ── Sensor health dots ─────────────────────────────────────────
-            Row {
-                id:      healthRow
-                visible: _vehicleActive
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: ScreenTools.defaultFontPixelWidth * 0.6
-
-                function _sensorOk(bit) {
-                    if (!_activeVehicle) return false
-                    return (_activeVehicle.sensorsHealthBits & bit) !== 0
-                }
-
-                TaraHealthDot { label: "GYR";  healthy: healthRow._sensorOk(Vehicle.SysStatusSensor3dGyro) }
-                TaraHealthDot { label: "ACC";  healthy: healthRow._sensorOk(Vehicle.SysStatusSensor3dAccel) }
-                TaraHealthDot { label: "MAG";  healthy: healthRow._sensorOk(Vehicle.SysStatusSensor3dMag)  }
-                TaraHealthDot { label: "BAR";  healthy: healthRow._sensorOk(Vehicle.SysStatusSensorAbsolutePressure) }
-                TaraHealthDot { label: "GPS";  healthy: healthRow._sensorOk(Vehicle.SysStatusSensorGPS)    }
-                TaraHealthDot { label: "AHRS"; healthy: healthRow._sensorOk(Vehicle.SysStatusSensorAHRS)  }
-            }
-
-        }   // Column
+        TaraStatusStrip {
+            anchors.fill:    parent
+            anchors.margins: _fh * 0.2
+            activeVehicle:    _activeVehicle
+            vehicleActive:    _vehicleActive
+            battMinutesRemain: _battMinutesRemain
+            missionActive:    _missionActive
+            missionCurrent:   _missionCurrent
+            missionTotal:     _missionTotal
+            battAtLanding:    _battAtLanding
+        }
     }   // statusDock
 
-    // ════════════════════════════════════════════════════════════════════════
-    // CRITICAL BATTERY BANNER — <10%, shown below status dock, RTL prompt
-    // ════════════════════════════════════════════════════════════════════════
-    Rectangle {
-        id: _critBattBanner
-        property bool _show: _vehicleActive
-                             && _activeVehicle !== null
-                             && _activeVehicle.battery.percentRemaining.rawValue >= 0
-                             && _activeVehicle.battery.percentRemaining.rawValue < 10
+    // Critical battery banner removed — CRITICAL alert now fires via TaraAlertStrip
+    // in TaraMainRootWindow (persistent across all views, with RTL action button).
 
-        visible:                  _show
-        anchors.top:              statusDock.bottom
-        anchors.topMargin:        _margins * 0.5
-        anchors.horizontalCenter: statusDock.horizontalCenter
-        width:                    statusDock.width
-        height:                   ScreenTools.defaultFontPixelHeight * 2.2
-        radius:                   ScreenTools.defaultFontPixelHeight * 0.4
-        color:                    Qt.rgba(0.94, 0.27, 0.27, 0.25)
-        border.color:             _colorAlert
-        border.width:             1
-        z:                        QGroundControl.zOrderTopMost
-
-        SequentialAnimation on opacity {
-            running: _critBattBanner._show
-            loops:   Animation.Infinite
-            NumberAnimation { to: 1.0; duration: 400; easing.type: Easing.InOutSine }
-            NumberAnimation { to: 0.6; duration: 400; easing.type: Easing.InOutSine }
-        }
-
-        Row {
-            anchors.centerIn: parent
-            spacing: ScreenTools.defaultFontPixelWidth * 1.5
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text:           "⚡ BATTERY CRITICAL"
-                color:          _colorAlert
-                font.pixelSize: ScreenTools.defaultFontPixelHeight * 0.88
-                font.weight:    Font.Bold
-                font.letterSpacing: 1.5
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text:           "·"
-                color:          Qt.rgba(0.94, 0.27, 0.27, 0.5)
-                font.pixelSize: ScreenTools.defaultFontPixelHeight * 0.88
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text:           "RETURN TO HOME NOW"
-                color:          "#FFFFFF"
-                font.pixelSize: ScreenTools.defaultFontPixelHeight * 0.88
-                font.weight:    Font.Bold
-                font.letterSpacing: 1.5
-            }
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: {
-                globals.guidedControllerFlyView.closeAll()
-                globals.guidedControllerFlyView.confirmAction(globals.guidedControllerFlyView.actionRTL)
-            }
-        }
-    }
+    // Invisible spacer — id referenced by missionProgressStrip for anchoring
+    Item { id: _critBattBanner; anchors.top: statusDock.bottom; height: 0; visible: false }
 
     // ── Mission progress strip ─────────────────────────────────────────────────
     Item {

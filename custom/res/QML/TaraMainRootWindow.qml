@@ -72,6 +72,10 @@ ApplicationWindow {
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
 
+    // ── Global alert system — accessible as mainWindow.alertSystem ────────────
+    TaraAlertSystem { id: _alertSystem }
+    property alias alertSystem: _alertSystem
+
     // ── Signals ───────────────────────────────────────────────────────────────
     signal armVehicleRequest
     signal forceArmVehicleRequest
@@ -453,13 +457,42 @@ ApplicationWindow {
         }
     }
 
-    // ── Global fleet alert banner — shown on all views ────────────────────────
-    TaraFleetAlertBanner {
-        anchors.left:   taraSidebar.visible ? taraSidebar.right : parent.left
-        anchors.right:  parent.right
-        anchors.top:    parent.top
-        height:         ScreenTools.defaultFontPixelHeight * 4
-        z:              QGroundControl.zOrderTopMost + 5
+    // ── Global alert strip — shown on all views, all severity tiers ─────────
+    TaraAlertStrip {
+        id:            _alertStrip
+        alertSystem:   _alertSystem
+        anchors.left:  taraSidebar.visible ? taraSidebar.right : parent.left
+        anchors.right: parent.right
+        anchors.top:   parent.top
+        z:             QGroundControl.zOrderTopMost + 10
+    }
+
+    // ── Fleet battery watcher — feeds alert system ─────────────────────────
+    Timer {
+        interval: 8000
+        repeat:   true
+        running:  true
+        onTriggered: {
+            var vehicles = QGroundControl.multiVehicleManager.vehicles
+            var hasCrit  = false
+            var hasWarn  = false
+            for (var i = 0; i < vehicles.count; i++) {
+                var v = vehicles.get(i)
+                if (!v) continue
+                var p = v.battery.percentRemaining.rawValue
+                if (p >= 0 && p < 10)  { hasCrit = true; break }
+                if (p >= 0 && p < 20)   hasWarn = true
+            }
+            if (hasCrit) {
+                _alertSystem.add(_alertSystem.critical,
+                    "Fleet: Vehicle battery critical · Check Fleet view", "RTL", "fleet_batt")
+            } else if (hasWarn) {
+                _alertSystem.add(_alertSystem.warning,
+                    "Fleet: Vehicle battery low · Review fleet status", "", "fleet_batt")
+            } else {
+                _alertSystem.clearTag("fleet_batt")
+            }
+        }
     }
 
     // ── Critical Vehicle Message Popup ────────────────────────────────────────
