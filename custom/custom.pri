@@ -7,6 +7,7 @@ TARA_VER_PATCH      = 0
 
 DEFINES -= APP_VERSION_STR=\"\\\"$$APP_VERSION_STR\\\"\"
 DEFINES += APP_VERSION_STR=\"\\\"$$TARA_VER_MAJOR.$$TARA_VER_MINOR.$$TARA_VER_PATCH\\\"\"
+DEFINES -= DAILY_BUILD
 
 # ─── Application identity ────────────────────────────────────────────────────
 DEFINES += CUSTOMHEADER=\"\\\"TaraPlugin.h\\\"\"

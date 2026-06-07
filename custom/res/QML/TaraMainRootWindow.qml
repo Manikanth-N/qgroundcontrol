@@ -385,6 +385,72 @@ ApplicationWindow {
                 onPopout:             toolDrawer.visible = false
             }
         }
+
+        // Aircraft Setup empty-state — shown when drawer is open but no vehicle connected
+        Item {
+            anchors.left:   parent.left
+            anchors.right:  parent.right
+            anchors.top:    toolDrawerToolbar.bottom
+            anchors.bottom: parent.bottom
+            visible:        toolDrawer.currentToolId === "aircraft" &&
+                            !QGroundControl.multiVehicleManager.activeVehicle
+            z:              1
+
+            Rectangle {
+                anchors.fill: parent
+                color: "#0D1420"
+
+                Column {
+                    anchors.centerIn: parent
+                    spacing:          ScreenTools.defaultFontPixelHeight * 0.8
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text:           "⚙"
+                        color:          "#243347"
+                        font.pixelSize: ScreenTools.defaultFontPixelHeight * 4
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text:           "No Aircraft Connected"
+                        color:          "#8B98B0"
+                        font.pixelSize: ScreenTools.defaultFontPixelHeight * 1.2
+                        font.weight:    Font.Medium
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text:           "Go to Settings → Connections\nto add your aircraft link"
+                        color:          "#4A5568"
+                        font.pixelSize: ScreenTools.defaultFontPixelHeight * 0.9
+                        horizontalAlignment: Text.AlignHCenter
+                        lineHeight:     1.4
+                    }
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width:   connectBtn.implicitWidth + ScreenTools.defaultFontPixelWidth * 4
+                        height:  connectBtn.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.8
+                        radius:  height * 0.5
+                        color:   Qt.rgba(0.1, 0.44, 0.73, 0.85)
+
+                        Text {
+                            id:              connectBtn
+                            anchors.centerIn: parent
+                            text:           "Open Connections"
+                            color:          "#F0F4FF"
+                            font.pixelSize: ScreenTools.defaultFontPixelHeight * 0.88
+                            font.weight:    Font.Medium
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                toolDrawer.visible = false
+                                mainWindow.showSettingsTool()
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // ── Global fleet alert banner — shown on all views ────────────────────────
