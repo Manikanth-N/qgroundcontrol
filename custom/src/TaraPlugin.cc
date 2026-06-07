@@ -136,11 +136,29 @@ bool TaraPlugin::adjustSettingMetaData(const QString& settingsGroup,
                                         FactMetaData&  metaData)
 {
     if (settingsGroup == VideoSettings::settingsGroup) {
-        // Default video stream to disabled — SIYI stream is configured per-mission
         if (metaData.name() == VideoSettings::streamEnabledName) {
             metaData.setRawDefaultValue(false);
         }
     }
+
+    // Hide developer/engineering settings from operator UI
+    if (!_showAdvancedUI) {
+        static const QSet<QString> hiddenFlyViewFacts = {
+            QStringLiteral("showLogReplayStatusBar"),
+            QStringLiteral("showSimpleCameraControl"),
+        };
+        static const QSet<QString> hiddenPlanViewFacts = {
+            QStringLiteral("useConditionGate"),
+        };
+
+        if (settingsGroup == QLatin1String("FlyView") && hiddenFlyViewFacts.contains(metaData.name())) {
+            return false;
+        }
+        if (settingsGroup == QLatin1String("PlanView") && hiddenPlanViewFacts.contains(metaData.name())) {
+            return false;
+        }
+    }
+
     return QGCCorePlugin::adjustSettingMetaData(settingsGroup, metaData);
 }
 
