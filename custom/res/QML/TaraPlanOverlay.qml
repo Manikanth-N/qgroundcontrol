@@ -142,12 +142,27 @@ Item {
 
             Rectangle { width: 1; height: parent.height * 0.6; color: Qt.rgba(1,1,1,0.1); anchors.verticalCenter: parent.verticalCenter }
 
-            // Upload to vehicle
+            // Upload to vehicle — gated through pre-flight checklist
             TaraActionButton {
                 label:   "⬆ UPLOAD"
                 enabled: _hasMission && globals.activeVehicle
+                primary: true
                 onClicked: {
-                    if (globals.planMasterControllerPlanView) {
+                    if (!globals.planMasterControllerPlanView) return
+                    // Build warning list
+                    var warnings = []
+                    var v = globals.activeVehicle
+                    if (v) {
+                        var batt = v.battery.percentRemaining.rawValue
+                        if (batt >= 0 && batt < 50)
+                            warnings.push("⚡ Battery " + Math.round(batt) + "% (recommend ≥50%)")
+                        if (v.gps.count.rawValue < 6)
+                            warnings.push("◉ GPS only " + v.gps.count.rawValue + " sats (recommend ≥6)")
+                    }
+                    if (warnings.length > 0) {
+                        uploadChecklist.warnings = warnings
+                        uploadChecklist.open()
+                    } else {
                         globals.planMasterControllerPlanView.sendToVehicle()
                     }
                 }
@@ -176,6 +191,101 @@ Item {
                 onClicked: {
                     if (globals.planMasterControllerPlanView) {
                         globals.planMasterControllerPlanView.removeAll()
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Pre-upload checklist popup ────────────────────────────────────────────
+    Popup {
+        id:          uploadChecklist
+        modal:       true
+        focus:       true
+        closePolicy: Popup.CloseOnEscape
+        x:           Math.round((parent.width  - width)  * 0.5)
+        y:           Math.round((parent.height - height) * 0.5)
+        width:       ScreenTools.defaultFontPixelWidth * 36
+        padding:     0
+
+        property var warnings: []
+
+        background: Rectangle {
+            color:        Qt.rgba(0.07, 0.11, 0.15, 0.98)
+            radius:       ScreenTools.defaultFontPixelWidth * 0.75
+            border.color: Qt.rgba(0.94, 0.62, 0.04, 0.6)
+            border.width: 1
+        }
+
+        Column {
+            width:   parent.width
+            padding: ScreenTools.defaultFontPixelWidth * 1.2
+            spacing: ScreenTools.defaultFontPixelHeight * 0.5
+
+            // Header
+            Text {
+                text:            "⚠  PRE-UPLOAD WARNINGS"
+                color:           _colorWarning
+                font.pixelSize:  ScreenTools.smallFontPixelSize
+                font.letterSpacing: 1.5
+                font.weight:     Font.Bold
+                anchors.horizontalCenter: parent.horizontalCenter
+                topPadding:      ScreenTools.defaultFontPixelHeight * 0.4
+            }
+
+            Rectangle {
+                width: parent.width - ScreenTools.defaultFontPixelWidth * 2.4
+                height: 1
+                color: Qt.rgba(1,1,1,0.08)
+                anchors.horizontalCenter: parent.horizontalCenter
+            }
+
+            // Warning items
+            Repeater {
+                model: uploadChecklist.warnings
+                Text {
+                    width:       uploadChecklist.width - ScreenTools.defaultFontPixelWidth * 2.4
+                    text:        modelData
+                    color:       _colorText
+                    font.pixelSize: ScreenTools.smallFontPixelSize
+                    wrapMode:    Text.WordWrap
+                    leftPadding: ScreenTools.defaultFontPixelWidth * 0.4
+                }
+            }
+
+            // Actions
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: ScreenTools.defaultFontPixelWidth * 1.5
+                topPadding: ScreenTools.defaultFontPixelHeight * 0.3
+                bottomPadding: ScreenTools.defaultFontPixelHeight * 0.4
+
+                // Cancel
+                Rectangle {
+                    width:   _cancelLbl.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
+                    height:  _cancelLbl.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+                    radius:  height * 0.4
+                    color:   _cancelMa.containsMouse ? Qt.rgba(1,1,1,0.08) : "transparent"
+                    border.color: _colorSubtext; border.width: 1
+                    Text { id: _cancelLbl; anchors.centerIn: parent; text: "CANCEL"; color: _colorSubtext; font.pixelSize: ScreenTools.smallFontPixelSize; font.letterSpacing: 1 }
+                    MouseArea { id: _cancelMa; anchors.fill: parent; hoverEnabled: true; onClicked: uploadChecklist.close() }
+                }
+
+                // Upload anyway
+                Rectangle {
+                    width:   _uploadLbl.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
+                    height:  _uploadLbl.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+                    radius:  height * 0.4
+                    color:   _uploadMa.containsMouse ? Qt.rgba(0.94, 0.62, 0.04, 0.35) : Qt.rgba(0.94, 0.62, 0.04, 0.15)
+                    border.color: _colorWarning; border.width: 1
+                    Text { id: _uploadLbl; anchors.centerIn: parent; text: "UPLOAD ANYWAY"; color: _colorWarning; font.pixelSize: ScreenTools.smallFontPixelSize; font.weight: Font.Bold; font.letterSpacing: 1 }
+                    MouseArea {
+                        id: _uploadMa; anchors.fill: parent; hoverEnabled: true
+                        onClicked: {
+                            uploadChecklist.close()
+                            if (globals.planMasterControllerPlanView)
+                                globals.planMasterControllerPlanView.sendToVehicle()
+                        }
                     }
                 }
             }
@@ -381,6 +491,7 @@ Item {
         property string label:   ""
         property bool   enabled: true
         property bool   danger:  false
+        property bool   primary: false   // primary = solid fill (e.g. UPLOAD)
 
         signal clicked()
 
@@ -390,9 +501,10 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius:       height * 0.3
-            color:        {
+            color: {
                 if (!parent.enabled) return "transparent"
                 if (parent.danger)   return (_aMa.containsMouse ? Qt.rgba(0.94, 0.27, 0.27, 0.25) : Qt.rgba(0.94, 0.27, 0.27, 0.1))
+                if (parent.primary)  return (_aMa.containsMouse ? Qt.rgba(0.1, 0.44, 0.73, 0.9) : Qt.rgba(0.1, 0.44, 0.73, 0.75))
                 return _aMa.containsMouse ? Qt.rgba(0.1, 0.44, 0.73, 0.3) : "transparent"
             }
             border.color: {
@@ -400,28 +512,30 @@ Item {
                 if (parent.danger)   return "#EF4444"
                 return _colorActive
             }
-            border.width: 1
+            border.width: parent.primary ? 0 : 1
         }
 
         Text {
             id:              _aLabel
             anchors.centerIn: parent
             text:            label
-            color:           {
+            color: {
                 if (!parent.enabled) return _colorSubtext
                 if (parent.danger)   return "#EF4444"
+                if (parent.primary)  return "#FFFFFF"
                 return _colorActive
             }
             font.pixelSize:  ScreenTools.smallFontPixelSize
+            font.weight:     parent.primary ? Font.Bold : Font.Normal
             font.letterSpacing: 1
         }
 
         MouseArea {
-            id:             _aMa
-            anchors.fill:   parent
-            hoverEnabled:   true
-            enabled:        parent.enabled
-            onClicked:      parent.clicked()
+            id:           _aMa
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled:      parent.enabled
+            onClicked:    parent.clicked()
         }
     }
 

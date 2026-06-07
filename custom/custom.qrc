@@ -56,6 +56,7 @@
         <file alias="TaraPlanOverlay.qml">res/QML/TaraPlanOverlay.qml</file>
         <file alias="TaraArduCopterChecklist.qml">res/QML/TaraArduCopterChecklist.qml</file>
         <file alias="TaraFleetPanel.qml">res/QML/TaraFleetPanel.qml</file>
+        <file alias="TaraFleetAlertBanner.qml">res/QML/TaraFleetAlertBanner.qml</file>
         <!-- FlyViewCustomLayer + FlyViewWidgetLayer overrides + TaraFlightInsights (colocated in FlightDisplay/) -->
         <file alias="QGroundControl/FlightDisplay/FlyViewCustomLayer.qml">res/QML/TaraFlyViewCustomLayer.qml</file>
         <file alias="QGroundControl/FlightDisplay/FlyViewWidgetLayer.qml">res/QML/TaraFlyViewWidgetLayer.qml</file>

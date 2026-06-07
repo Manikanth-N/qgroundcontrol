@@ -27,6 +27,26 @@ Item {
 
     QGCPalette { id: qgcPal; colorGroupEnabled: true }
 
+    // ── Fleet alert monitoring ────────────────────────────────────────────────
+    property bool _anyVehicleCritical: false
+
+    Timer {
+        interval: 3000
+        repeat:   true
+        running:  true
+        onTriggered: {
+            var vehicles = QGroundControl.multiVehicleManager.vehicles
+            var crit = false
+            for (var i = 0; i < vehicles.count; i++) {
+                var v = vehicles.get(i)
+                if (!v) continue
+                var batt = v.battery.percentRemaining.rawValue
+                if (batt >= 0 && batt < 15) { crit = true; break }
+            }
+            _root._anyVehicleCritical = crit
+        }
+    }
+
     // Main background panel
     Rectangle {
         anchors.fill: parent
@@ -92,17 +112,18 @@ Item {
 
             // ── Fleet Management ──────────────────────────────────────────
             TaraSidebarButton {
-                id:        fleetBtn
-                icon:      "⬡"
-                label:     "FLEET"
-                active:    _root._fleetOpen
-                onClicked: _root._fleetOpen = !_root._fleetOpen
+                id:          fleetBtn
+                icon:        "⬡"
+                label:       "FLEET"
+                active:      _root._fleetOpen
+                alertBadge:  _root._anyVehicleCritical
+                onClicked:   _root._fleetOpen = !_root._fleetOpen
             }
 
-            // ── Analyze / Log Download ────────────────────────────────────
+            // ── Flight Records ────────────────────────────────────────────
             TaraSidebarButton {
                 icon:      "◈"
-                label:     "LOGS"
+                label:     "FLIGHTS"
                 active:    currentView === 2
                 onClicked: mainWindow.showAnalyzeTool()
             }
@@ -167,9 +188,10 @@ Item {
         width:  parent.width
         height: parent.width  // square buttons
 
-        property string icon:    ""
-        property string label:   ""
-        property bool   active:  false
+        property string icon:        ""
+        property string label:       ""
+        property bool   active:      false
+        property bool   alertBadge:  false
 
         signal clicked()
 
@@ -210,11 +232,25 @@ Item {
             }
         }
 
+        // Alert badge — red dot when critical condition exists
+        Rectangle {
+            visible:        _btn.alertBadge
+            width:          8
+            height:         8
+            radius:         4
+            color:          "#EF4444"
+            anchors.top:    parent.top
+            anchors.right:  parent.right
+            anchors.topMargin:   5
+            anchors.rightMargin: 5
+            z:              1
+        }
+
         MouseArea {
-            id:             _ma
-            anchors.fill:   parent
-            hoverEnabled:   true
-            onClicked:      _btn.clicked()
+            id:           _ma
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked:    _btn.clicked()
         }
     }
 

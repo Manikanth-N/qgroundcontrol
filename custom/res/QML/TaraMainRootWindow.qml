@@ -382,6 +382,15 @@ ApplicationWindow {
         }
     }
 
+    // ── Global fleet alert banner — shown on all views ────────────────────────
+    TaraFleetAlertBanner {
+        anchors.left:   taraSidebar.visible ? taraSidebar.right : parent.left
+        anchors.right:  parent.right
+        anchors.top:    parent.top
+        height:         ScreenTools.defaultFontPixelHeight * 4
+        z:              QGroundControl.zOrderTopMost + 5
+    }
+
     // ── Critical Vehicle Message Popup ────────────────────────────────────────
     function showCriticalVehicleMessage(message) {
         indicatorPopup.close()
