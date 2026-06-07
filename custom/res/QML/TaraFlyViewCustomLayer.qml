@@ -29,7 +29,9 @@ Item {
     property var  _activeVehicle:   QGroundControl.multiVehicleManager.activeVehicle
     property bool _vehicleActive:   _activeVehicle !== null && _activeVehicle !== undefined
     property real _margins:         ScreenTools.defaultFontPixelWidth * 0.75
-    property real _statusBarHeight: ScreenTools.defaultFontPixelHeight * (_vehicleActive ? 4.2 : 3.0)
+    property real _actionPillH:    ScreenTools.defaultFontPixelHeight * 2.6   // 44px+ touch target
+    property real _actionFontSz:   ScreenTools.defaultFontPixelHeight * 0.95  // readable at arm's length
+    property real _statusBarHeight: ScreenTools.defaultFontPixelHeight * (_vehicleActive ? 5.5 : 3.8)
 
     // ── Phase 7A: Battery drain rate tracking ─────────────────────────────────
     property real _battPctPrev:    -1
@@ -458,15 +460,16 @@ Item {
     }
 
     // ════════════════════════════════════════════════════════════════════════
-    // FLIGHT ACTION BAR — bottom-centre
-    // Phase 7A: RTL is always visible when airborne, solid fill, larger target
+    // FLIGHT ACTION BAR — bottom-centre secondary actions
+    // RTL is separated as a dedicated emergency button (bottom-right)
+    // All pills use _actionPillH / _actionFontSz for 44px+ tablet compliance
     // ════════════════════════════════════════════════════════════════════════
     Row {
         id: flightActionsBar
         anchors.bottom:           parent.bottom
         anchors.bottomMargin:     parentToolInsets.bottomEdgeCenterInset + _margins * 3
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing:                  ScreenTools.defaultFontPixelWidth * 0.8
+        spacing:                  ScreenTools.defaultFontPixelWidth * 1.2
         z:                        QGroundControl.zOrderWidgets
         visible:                  _vehicleActive
 
@@ -475,16 +478,16 @@ Item {
         // ── ARM ────────────────────────────────────────────────────────────
         Rectangle {
             visible:      flightActionsBar._gc.showArm
-            width:        _armLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
-            height:       _armLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            width:        Math.max(_armLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 4, _actionPillH * 2.5)
+            height:       _actionPillH
             radius:       height * 0.5
-            color:        Qt.rgba(0.94, 0.27, 0.27, 0.15)
+            color:        Qt.rgba(0.94, 0.27, 0.27, 0.18)
             border.color: _colorAlert
-            border.width: 1
+            border.width: 1.5
             Text {
                 id: _armLabel; anchors.centerIn: parent; text: qsTr("ARM")
-                color: _colorAlert; font.pixelSize: ScreenTools.smallFontPixelSize
-                font.weight: Font.Bold; font.letterSpacing: 1.5
+                color: _colorAlert; font.pixelSize: _actionFontSz
+                font.weight: Font.Bold; font.letterSpacing: 2
             }
             MouseArea { anchors.fill: parent; onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionArm) } }
         }
@@ -492,16 +495,16 @@ Item {
         // ── DISARM ─────────────────────────────────────────────────────────
         Rectangle {
             visible:      flightActionsBar._gc.showDisarm
-            width:        _disarmLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
-            height:       _disarmLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            width:        Math.max(_disarmLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 4, _actionPillH * 2.5)
+            height:       _actionPillH
             radius:       height * 0.5
-            color:        Qt.rgba(0.07, 0.11, 0.15, 0.82)
+            color:        Qt.rgba(0.07, 0.11, 0.15, 0.85)
             border.color: _colorSubtext
-            border.width: 1
+            border.width: 1.5
             Text {
                 id: _disarmLabel; anchors.centerIn: parent; text: qsTr("DISARM")
-                color: _colorSubtext; font.pixelSize: ScreenTools.smallFontPixelSize
-                font.weight: Font.Medium; font.letterSpacing: 1.5
+                color: _colorSubtext; font.pixelSize: _actionFontSz
+                font.weight: Font.Medium; font.letterSpacing: 2
             }
             MouseArea { anchors.fill: parent; onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionDisarm) } }
         }
@@ -509,16 +512,16 @@ Item {
         // ── TAKEOFF ────────────────────────────────────────────────────────
         Rectangle {
             visible:      flightActionsBar._gc.showTakeoff
-            width:        _takeoffLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
-            height:       _takeoffLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            width:        Math.max(_takeoffLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 4, _actionPillH * 2.5)
+            height:       _actionPillH
             radius:       height * 0.5
-            color:        Qt.rgba(0.1, 0.44, 0.73, 0.15)
+            color:        Qt.rgba(0.1, 0.44, 0.73, 0.18)
             border.color: _colorHorizon
-            border.width: 1
+            border.width: 1.5
             Text {
                 id: _takeoffLabel; anchors.centerIn: parent; text: qsTr("TAKEOFF")
-                color: _colorHorizon; font.pixelSize: ScreenTools.smallFontPixelSize
-                font.weight: Font.Medium; font.letterSpacing: 1.5
+                color: _colorHorizon; font.pixelSize: _actionFontSz
+                font.weight: Font.Medium; font.letterSpacing: 2
             }
             MouseArea { anchors.fill: parent; onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionTakeoff) } }
         }
@@ -526,55 +529,33 @@ Item {
         // ── LAND ───────────────────────────────────────────────────────────
         Rectangle {
             visible:      flightActionsBar._gc.showLand
-            width:        _landLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
-            height:       _landLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            width:        Math.max(_landLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 4, _actionPillH * 2.5)
+            height:       _actionPillH
             radius:       height * 0.5
-            color:        Qt.rgba(0.96, 0.62, 0.04, 0.15)
+            color:        Qt.rgba(0.96, 0.62, 0.04, 0.18)
             border.color: _colorWarning
-            border.width: 1
-            Text {
-                id: _landLabel; anchors.centerIn: parent; text: qsTr("LAND")
-                color: _colorWarning; font.pixelSize: ScreenTools.smallFontPixelSize
-                font.weight: Font.Medium; font.letterSpacing: 1.5
-            }
-            MouseArea { anchors.fill: parent; onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionLand) } }
-        }
-
-        // ── RTL — ALWAYS VISIBLE WHEN AIRBORNE, SOLID RED FILL ─────────────
-        Rectangle {
-            id: _rtlBtn
-            // Show whenever vehicle is flying OR when GC naturally shows it
-            visible:      _vehicleActive && (_activeVehicle.flying || flightActionsBar._gc.showRTL)
-            width:        _rtlLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 3.5
-            height:       _rtlLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 1.2
-            radius:       height * 0.5
-            color:        _rtlMa.containsMouse ? Qt.rgba(0.72, 0.1, 0.1, 0.95) : Qt.rgba(0.55, 0.1, 0.1, 0.9)
-            border.color: _colorAlert
             border.width: 1.5
             Text {
-                id: _rtlLabel; anchors.centerIn: parent; text: qsTr("RTL")
-                color: "#FFFFFF"; font.pixelSize: ScreenTools.smallFontPixelSize
-                font.weight: Font.Bold; font.letterSpacing: 2
+                id: _landLabel; anchors.centerIn: parent; text: qsTr("LAND")
+                color: _colorWarning; font.pixelSize: _actionFontSz
+                font.weight: Font.Medium; font.letterSpacing: 2
             }
-            MouseArea {
-                id: _rtlMa; anchors.fill: parent; hoverEnabled: true
-                onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionRTL) }
-            }
+            MouseArea { anchors.fill: parent; onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionLand) } }
         }
 
         // ── PAUSE ──────────────────────────────────────────────────────────
         Rectangle {
             visible:      flightActionsBar._gc.showPause
-            width:        _pauseLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
-            height:       _pauseLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            width:        Math.max(_pauseLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 4, _actionPillH * 2.5)
+            height:       _actionPillH
             radius:       height * 0.5
             color:        Qt.rgba(0.55, 0.60, 0.69, 0.15)
             border.color: _colorSubtext
-            border.width: 1
+            border.width: 1.5
             Text {
                 id: _pauseLabel; anchors.centerIn: parent; text: qsTr("PAUSE")
-                color: _colorSubtext; font.pixelSize: ScreenTools.smallFontPixelSize
-                font.weight: Font.Medium; font.letterSpacing: 1.5
+                color: _colorSubtext; font.pixelSize: _actionFontSz
+                font.weight: Font.Medium; font.letterSpacing: 2
             }
             MouseArea { anchors.fill: parent; onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionPause) } }
         }
@@ -582,20 +563,88 @@ Item {
         // ── HOLD ───────────────────────────────────────────────────────────
         Rectangle {
             visible:      flightActionsBar._gc.showHold
-            width:        _holdLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2.5
-            height:       _holdLabel.implicitHeight + ScreenTools.defaultFontPixelHeight * 0.7
+            width:        Math.max(_holdLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 4, _actionPillH * 2.5)
+            height:       _actionPillH
             radius:       height * 0.5
             color:        Qt.rgba(0.0, 0.83, 0.67, 0.12)
             border.color: _colorSignal
-            border.width: 1
+            border.width: 1.5
             Text {
                 id: _holdLabel; anchors.centerIn: parent; text: qsTr("HOLD")
-                color: _colorSignal; font.pixelSize: ScreenTools.smallFontPixelSize
-                font.weight: Font.Medium; font.letterSpacing: 1.5
+                color: _colorSignal; font.pixelSize: _actionFontSz
+                font.weight: Font.Medium; font.letterSpacing: 2
             }
             MouseArea { anchors.fill: parent; onClicked: { flightActionsBar._gc.closeAll(); flightActionsBar._gc.confirmAction(flightActionsBar._gc.actionHold) } }
         }
     }   // flightActionsBar
+
+    // ════════════════════════════════════════════════════════════════════════
+    // RTL EMERGENCY BUTTON — bottom-right, dedicated, always-visible
+    // Separated from action bar so it can never be confused with ARM/LAND
+    // 64px circular target — glove/sunlight compliant
+    // ════════════════════════════════════════════════════════════════════════
+    Rectangle {
+        id: _rtlEmergencyBtn
+        anchors.right:        parent.right
+        anchors.rightMargin:  parentToolInsets.rightEdgeBottomInset + _margins * 2
+        anchors.bottom:       parent.bottom
+        anchors.bottomMargin: parentToolInsets.bottomEdgeCenterInset + _margins * 2.5
+
+        width:   Math.max(ScreenTools.defaultFontPixelHeight * 5, 64)
+        height:  width
+        radius:  width * 0.5
+        z:       QGroundControl.zOrderWidgets
+
+        // Show RTL only when airborne or naturally eligible
+        visible: _vehicleActive && (_activeVehicle.flying || globals.guidedControllerFlyView.showRTL)
+
+        // Pulse when airborne to draw attention
+        property bool _airborne: _vehicleActive && _activeVehicle.flying
+        color: _rtlBtnMa.containsMouse
+               ? Qt.rgba(0.85, 0.08, 0.08, 1.0)
+               : Qt.rgba(0.69, 0.08, 0.08, 0.95)
+
+        // Outer glow ring
+        Rectangle {
+            anchors.centerIn: parent
+            width:   parent.width + 6
+            height:  width
+            radius:  width * 0.5
+            color:   "transparent"
+            border.color: Qt.rgba(0.94, 0.27, 0.27, 0.5)
+            border.width: 2
+        }
+
+        Column {
+            anchors.centerIn: parent
+            spacing: 2
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text:  "⬆"
+                color: "#FFFFFF"
+                font.pixelSize: _actionFontSz * 1.1
+                font.weight:    Font.Bold
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text:  qsTr("RTL")
+                color: "#FFFFFF"
+                font.pixelSize: _actionFontSz * 0.9
+                font.weight:    Font.Bold
+                font.letterSpacing: 2.5
+            }
+        }
+
+        MouseArea {
+            id:           _rtlBtnMa
+            anchors.fill: parent
+            hoverEnabled: true
+            onClicked: {
+                globals.guidedControllerFlyView.closeAll()
+                globals.guidedControllerFlyView.confirmAction(globals.guidedControllerFlyView.actionRTL)
+            }
+        }
+    }
 
     // ════════════════════════════════════════════════════════════════════════
     // FLIGHT INSIGHTS PANEL — toggled from status dock tap
@@ -640,10 +689,10 @@ Item {
 
         Row {
             id: chipRow
-            spacing: ScreenTools.defaultFontPixelWidth * 0.4
+            spacing: ScreenTools.defaultFontPixelWidth * 0.5
             anchors.verticalCenter: parent.verticalCenter
-            Text { text: iconText;  color: iconColor;  font.pixelSize: ScreenTools.smallFontPixelSize; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: valueText; color: valueColor; font.pixelSize: ScreenTools.smallFontPixelSize; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: iconText;  color: iconColor;  font.pixelSize: ScreenTools.defaultFontPixelHeight * 0.88; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: valueText; color: valueColor; font.pixelSize: ScreenTools.defaultFontPixelHeight * 0.88; font.weight: Font.Medium; anchors.verticalCenter: parent.verticalCenter }
         }
         MouseArea { anchors.fill: parent; onClicked: parent.chipClicked() }
     }
