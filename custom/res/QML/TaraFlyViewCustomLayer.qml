@@ -102,7 +102,7 @@ Item {
     }
 
     property string _readinessLabel: {
-        if (!_vehicleActive)        return "NO VEHICLE"
+        if (!_vehicleActive)        return "CONNECT AIRCRAFT"
         if (_readinessScore >= 80)  return "READY"
         if (_readinessScore >= 50)  return "MARGINAL"
         return "NOT READY"
@@ -240,17 +240,16 @@ Item {
 
                 TaraDivider {}
 
-                // ── Vehicle callsign / connection ──────────────────────────
+                // ── Vehicle callsign — only shown when connected ───────────
                 TaraStatusChip {
+                    visible:    _vehicleActive
                     iconText:   "⬡"
-                    iconColor:  _vehicleActive ? _colorSignal : _colorSubtext
-                    valueText:  _vehicleActive
-                                 ? (_activeVehicle.id > 0 ? "UAV-" + _activeVehicle.id : "LINKED")
-                                 : "NO VEHICLE"
-                    valueColor: _vehicleActive ? _colorText : _colorSubtext
+                    iconColor:  _colorSignal
+                    valueText:  _activeVehicle && _activeVehicle.id > 0 ? "UAV-" + _activeVehicle.id : "LINKED"
+                    valueColor: _colorText
                 }
 
-                TaraDivider {}
+                TaraDivider { visible: _vehicleActive }
 
                 // ── Flight mode ────────────────────────────────────────────
                 TaraStatusChip {

@@ -95,17 +95,18 @@ void TaraPlugin::_addSettingsEntry(const QString& title,
 QVariantList& TaraPlugin::settingsPages()
 {
     if (_taraSettingsList.isEmpty()) {
+        // Operator-facing pages — language a commercial pilot understands
         _addSettingsEntry(tr("General"),      "qrc:/qml/GeneralSettings.qml",   "qrc:/res/gear-white.svg");
-        _addSettingsEntry(tr("Comm Links"),   "qrc:/qml/LinkSettings.qml",      "qrc:/res/waves.svg");
-        _addSettingsEntry(tr("Offline Maps"), "qrc:/qml/OfflineMap.qml",        "qrc:/res/waves.svg");
-        _addSettingsEntry(tr("MAVLink"),      "qrc:/qml/MavlinkSettings.qml",   "qrc:/res/waves.svg");
-        _addSettingsEntry(tr("Console"),      "qrc:/qml/QGroundControl/Controls/AppMessages.qml");
+        _addSettingsEntry(tr("Connections"),  "qrc:/qml/LinkSettings.qml",      "qrc:/res/waves.svg");
+        _addSettingsEntry(tr("Maps"),         "qrc:/qml/OfflineMap.qml",        "qrc:/res/waves.svg");
 
-        // Advanced Mode only entries
+        // Advanced / developer pages — hidden unless Advanced UI enabled
         if (_showAdvancedUI) {
+            _addSettingsEntry(tr("Diagnostics"), "qrc:/qml/MavlinkSettings.qml",   "qrc:/res/waves.svg");
+            _addSettingsEntry(tr("Console"),     "qrc:/qml/QGroundControl/Controls/AppMessages.qml");
 #if defined(QT_DEBUG)
-            _addSettingsEntry(tr("Mock Link"), "qrc:/qml/MockLink.qml");
-            _addSettingsEntry(tr("Debug"),     "qrc:/qml/DebugWindow.qml");
+            _addSettingsEntry(tr("Mock Link"),   "qrc:/qml/MockLink.qml");
+            _addSettingsEntry(tr("Debug"),       "qrc:/qml/DebugWindow.qml");
 #endif
         }
     }

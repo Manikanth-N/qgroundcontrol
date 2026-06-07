@@ -50,10 +50,10 @@ Item {
             anchors.centerIn: parent
             spacing:          ScreenTools.defaultFontPixelWidth * 1.8
 
-            // Waypoint count
+            // Route point count
             TaraMissionStat {
                 icon:  "◈"
-                label: "WPT"
+                label: "ROUTE POINTS"
                 value: missionController ? Math.max(0, missionController.visualItems.count - 1) + "" : "—"
                 highlight: _hasMission
             }
@@ -63,7 +63,7 @@ Item {
             // Total distance
             TaraMissionStat {
                 icon:  "→"
-                label: "DIST"
+                label: "DISTANCE"
                 value: {
                     if (!missionController || !_hasMission) return "—"
                     var d = missionController.missionDistance
@@ -77,7 +77,7 @@ Item {
             // Estimated flight time
             TaraMissionStat {
                 icon:  "⏱"
-                label: "ETA"
+                label: "FLIGHT TIME"
                 value: {
                     if (!missionController || !_hasMission) return "—"
                     var t = missionController.missionTime
@@ -91,12 +91,16 @@ Item {
 
             TaraMissionDivider {}
 
-            // Unsaved indicator
+            // Mission status — no developer state names
             TaraMissionStat {
                 icon:   missionController && missionController.dirty ? "●" : "○"
-                label:  "STATE"
-                value:  missionController && missionController.dirty ? "UNSAVED" : (_hasMission ? "CLEAN" : "EMPTY")
-                textColor: missionController && missionController.dirty ? _colorWarning : (_hasMission ? _colorSignal : _colorSubtext)
+                label:  "MISSION"
+                value:  missionController && missionController.dirty
+                        ? "UNSAVED"
+                        : (_hasMission ? "SAVED" : "NO MISSION")
+                textColor: missionController && missionController.dirty
+                           ? _colorWarning
+                           : (_hasMission ? _colorSignal : _colorSubtext)
                 highlight: false
             }
         }
@@ -126,7 +130,7 @@ Item {
 
             // Load from file
             TaraActionButton {
-                label:   "📂 OPEN"
+                label:   "OPEN MISSION"
                 enabled: true
                 onClicked: loadFileDialog.openForLoad()
             }
@@ -135,7 +139,7 @@ Item {
 
             // Save to file
             TaraActionButton {
-                label:   "💾 SAVE"
+                label:   "SAVE MISSION"
                 enabled: _hasMission
                 onClicked: saveFileDialog.openForSave()
             }
@@ -144,7 +148,7 @@ Item {
 
             // Upload to vehicle — gated through pre-flight checklist
             TaraActionButton {
-                label:   "⬆ UPLOAD"
+                label:   "⬆  SEND TO AIRCRAFT"
                 enabled: _hasMission && globals.activeVehicle
                 primary: true
                 onClicked: {
@@ -172,7 +176,7 @@ Item {
 
             // Download from vehicle
             TaraActionButton {
-                label:   "⬇ DOWNLOAD"
+                label:   "⬇  GET FROM AIRCRAFT"
                 enabled: globals.activeVehicle !== null && globals.activeVehicle !== undefined
                 onClicked: {
                     if (globals.planMasterControllerPlanView) {
@@ -183,9 +187,9 @@ Item {
 
             Rectangle { width: 1; height: parent.height * 0.6; color: Qt.rgba(1,1,1,0.1); anchors.verticalCenter: parent.verticalCenter }
 
-            // Clear mission
+            // Clear mission — danger-styled, clearly destructive
             TaraActionButton {
-                label:   "✕ CLEAR"
+                label:   "✕  CLEAR ALL"
                 enabled: _hasMission
                 danger:  true
                 onClicked: {
@@ -491,28 +495,30 @@ Item {
         property string label:   ""
         property bool   enabled: true
         property bool   danger:  false
-        property bool   primary: false   // primary = solid fill (e.g. UPLOAD)
+        property bool   primary: false   // primary = solid fill, larger height (UPLOAD)
 
         signal clicked()
 
-        implicitWidth:  _aLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * 2
-        implicitHeight: ScreenTools.defaultFontPixelHeight * 2.2
+        // Primary buttons are taller — create visual hierarchy
+        implicitWidth:  _aLabel.implicitWidth + ScreenTools.defaultFontPixelWidth * (primary ? 4 : 2)
+        implicitHeight: ScreenTools.defaultFontPixelHeight * (primary ? 3.0 : 2.2)
 
         Rectangle {
             anchors.fill: parent
             radius:       height * 0.3
             color: {
                 if (!parent.enabled) return "transparent"
-                if (parent.danger)   return (_aMa.containsMouse ? Qt.rgba(0.94, 0.27, 0.27, 0.25) : Qt.rgba(0.94, 0.27, 0.27, 0.1))
-                if (parent.primary)  return (_aMa.containsMouse ? Qt.rgba(0.1, 0.44, 0.73, 0.9) : Qt.rgba(0.1, 0.44, 0.73, 0.75))
-                return _aMa.containsMouse ? Qt.rgba(0.1, 0.44, 0.73, 0.3) : "transparent"
+                if (parent.danger)   return (_aMa.containsMouse ? Qt.rgba(0.94, 0.27, 0.27, 0.35) : Qt.rgba(0.94, 0.27, 0.27, 0.15))
+                if (parent.primary)  return (_aMa.containsMouse ? Qt.rgba(0.1, 0.44, 0.73, 0.95) : Qt.rgba(0.1, 0.44, 0.73, 0.85))
+                return _aMa.containsMouse ? Qt.rgba(0.1, 0.44, 0.73, 0.2) : "transparent"
             }
             border.color: {
                 if (!parent.enabled) return Qt.rgba(1,1,1,0.08)
                 if (parent.danger)   return "#EF4444"
+                if (parent.primary)  return "transparent"
                 return _colorActive
             }
-            border.width: parent.primary ? 0 : 1
+            border.width: 1
         }
 
         Text {
@@ -525,9 +531,11 @@ Item {
                 if (parent.primary)  return "#FFFFFF"
                 return _colorActive
             }
-            font.pixelSize:  ScreenTools.smallFontPixelSize
+            font.pixelSize:  parent.primary
+                             ? ScreenTools.defaultFontPixelHeight * 0.95
+                             : ScreenTools.smallFontPixelSize
             font.weight:     parent.primary ? Font.Bold : Font.Normal
-            font.letterSpacing: 1
+            font.letterSpacing: parent.primary ? 1.5 : 1
         }
 
         MouseArea {

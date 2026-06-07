@@ -118,9 +118,9 @@ ApplicationWindow {
         toolDrawer.visible    = true
     }
 
-    function showAnalyzeTool()   { showTool(qsTr("Flight Records"),       "TaraFlightRecordsView.qml", "/qmlimages/Analyze.svg") }
-    function showSetupTool()     { showTool(qsTr("Vehicle Setup"),         "SetupView.qml",   "/qmlimages/Gears.svg")  }
-    function showSettingsTool()  { showTool(qsTr("Application Settings"),  "AppSettings.qml", "/res/QGCLogoWhite")     }
+    function showAnalyzeTool()  { toolDrawer.currentToolId = "records";  showTool(qsTr("Flight Records"), "TaraFlightRecordsView.qml", "/qmlimages/Analyze.svg") }
+    function showSetupTool()    { toolDrawer.currentToolId = "aircraft"; showTool(qsTr("Aircraft Setup"), "SetupView.qml",   "/qmlimages/Gears.svg")  }
+    function showSettingsTool() { toolDrawer.currentToolId = "settings"; showTool(qsTr("Preferences"),    "AppSettings.qml", "/res/QGCLogoWhite")     }
 
     function showMessageDialog(dialogTitle, dialogText, buttons, acceptFunction) {
         if (buttons === undefined)        buttons = StandardButton.Ok
@@ -218,6 +218,7 @@ ApplicationWindow {
         width:          Math.max(ScreenTools.defaultFontPixelWidth * 8, 72)
         z:              QGroundControl.zOrderTopMost + 1
         currentView:    toolDrawer.visible ? 2 : toolbar.currentToolbar
+        currentToolId:  toolDrawer.visible ? toolDrawer.currentToolId : ""
         visible:        !(QGroundControl.videoManager.fullScreen && flightView.visible)
     }
 
@@ -260,12 +261,13 @@ ApplicationWindow {
         z:              QGroundControl.zOrderTopMost
         visible:        false
 
-        property alias backIcon:    backIcon.source
-        property alias toolTitle:   toolbarDrawerText.text
-        property alias toolSource:  toolDrawerLoader.source
-        property alias toolIcon:    toolIcon.source
+        property alias  backIcon:    backIcon.source
+        property alias  toolTitle:   toolbarDrawerText.text
+        property alias  toolSource:  toolDrawerLoader.source
+        property alias  toolIcon:    toolIcon.source
+        property string currentToolId: ""
 
-        onVisibleChanged: { if (!visible) toolDrawerLoader.source = "" }
+        onVisibleChanged: { if (!visible) { toolDrawerLoader.source = ""; currentToolId = "" } }
 
         // Opaque background so views beneath are fully covered
         Rectangle { anchors.fill: parent; color: "#0A0E1A" }
@@ -560,7 +562,7 @@ ApplicationWindow {
                     SubMenuButton {
                         height:           toolSelectDialog._toolButtonHeight
                         Layout.fillWidth: true
-                        text:             qsTr("Vehicle Setup")
+                        text:             qsTr("Aircraft Setup")
                         imageColor:       qgcPal.text
                         imageResource:    "/qmlimages/Gears.svg"
                         onClicked: {
@@ -581,7 +583,7 @@ ApplicationWindow {
                     SubMenuButton {
                         height:           toolSelectDialog._toolButtonHeight
                         Layout.fillWidth: true
-                        text:             qsTr("Application Settings")
+                        text:             qsTr("Preferences")
                         imageResource:    "/res/QGCLogoFull"
                         imageColor:       "transparent"
                         visible:          !QGroundControl.corePlugin.options.combineSettingsAndSetup

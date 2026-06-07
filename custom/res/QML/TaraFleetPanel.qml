@@ -55,16 +55,32 @@ Rectangle {
         Rectangle { width: parent.width; height: 1; color: _colorBorder }
 
         // ── Empty state ───────────────────────────────────────────────────────
-        Item {
+        Column {
             width:   parent.width
-            height:  ScreenTools.defaultFontPixelHeight * 3
             visible: _count === 0
+            spacing: ScreenTools.defaultFontPixelHeight * 0.4
 
             Text {
-                anchors.centerIn: parent
-                text:    "No vehicles connected"
-                color:   _colorSubtext
+                anchors.horizontalCenter: parent.horizontalCenter
+                text:           "⬡"
+                color:          Qt.rgba(0.55, 0.6, 0.69, 0.4)
+                font.pixelSize: ScreenTools.defaultFontPixelHeight * 2
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text:           "No aircraft connected"
+                color:          _colorSubtext
                 font.pixelSize: ScreenTools.smallFontPixelSize
+                font.weight:    Font.Medium
+            }
+            Text {
+                width:          parent.width
+                anchors.horizontalCenter: parent.horizontalCenter
+                text:           "Go to Settings → Connections\nto add your aircraft link"
+                color:          Qt.rgba(0.55, 0.6, 0.69, 0.7)
+                font.pixelSize: ScreenTools.smallFontPixelSize * 0.85
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode:       Text.WordWrap
             }
         }
 
@@ -82,34 +98,21 @@ Rectangle {
 
         Rectangle { width: parent.width; height: 1; color: _colorBorder; visible: _count > 0 }
 
-        // ── GCS heartbeat toggle ──────────────────────────────────────────────
-        Item {
-            width:  _hbRow.implicitWidth
-            height: _hbRow.implicitHeight
+        // ── Link broadcast indicator (minimal, not a primary control) ───────────
+        Row {
+            spacing: ScreenTools.defaultFontPixelWidth * 0.6
+            anchors.right: parent.right
 
-            Row {
-                id:      _hbRow
-                spacing: ScreenTools.defaultFontPixelWidth * 0.8
-
-                Rectangle {
-                    width:  ScreenTools.defaultFontPixelHeight * 0.8
-                    height: width
-                    radius: width * 0.5
-                    color:  _mgr.gcsHeartBeatEnabled ? _colorSignal : _colorSubtext
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Text {
-                    text:           "GCS Heartbeat: " + (_mgr.gcsHeartBeatEnabled ? "ON" : "OFF")
-                    color:          _colorSubtext
-                    font.pixelSize: ScreenTools.smallFontPixelSize * 0.85
-                    anchors.verticalCenter: parent.verticalCenter
-                }
+            Rectangle {
+                width:  6; height: 6; radius: 3
+                color:  _mgr.gcsHeartBeatEnabled ? _colorSignal : _colorSubtext
+                anchors.verticalCenter: parent.verticalCenter
             }
-
-            MouseArea {
-                anchors.fill:    parent
-                anchors.margins: -ScreenTools.defaultFontPixelWidth
-                onClicked:       _mgr.gcsHeartBeatEnabled = !_mgr.gcsHeartBeatEnabled
+            Text {
+                text:           "Broadcasting"
+                color:          Qt.rgba(0.55, 0.6, 0.69, 0.5)
+                font.pixelSize: ScreenTools.smallFontPixelSize * 0.75
+                anchors.verticalCenter: parent.verticalCenter
             }
         }
     }

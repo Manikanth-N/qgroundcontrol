@@ -13,8 +13,9 @@ import QGroundControl.ScreenTools 1.0
 Item {
     id: _root
 
-    property int  currentView:  0
-    property bool _fleetOpen:  false
+    property int    currentView:    0
+    property string currentToolId: ""   // "records" | "aircraft" | "settings" | ""
+    property bool   _fleetOpen:    false
 
     // TARA brand colours
     readonly property color _colorBG:       "#0A0E1A"
@@ -148,7 +149,7 @@ Item {
             TaraSidebarButton {
                 icon:      "◈"
                 label:     "RECORDS"
-                active:    currentView === 2
+                active:    currentView === 2 && currentToolId === "records"
                 onClicked: mainWindow.showAnalyzeTool()
             }
         }
@@ -170,7 +171,7 @@ Item {
             TaraSidebarButton {
                 icon:      "⚙"
                 label:     "AIRCRAFT"
-                active:    currentView === 2
+                active:    currentView === 2 && currentToolId === "aircraft"
                 onClicked: mainWindow.showSetupTool()
             }
 
@@ -178,7 +179,7 @@ Item {
             TaraSidebarButton {
                 icon:      "☰"
                 label:     "SETTINGS"
-                active:    false
+                active:    currentView === 2 && currentToolId === "settings"
                 onClicked: mainWindow.showSettingsTool()
             }
 
@@ -224,20 +225,24 @@ Item {
 
             Column {
                 anchors.centerIn: parent
+                width:            parent.width - 4
                 spacing:          ScreenTools.defaultFontPixelHeight * 0.15
 
                 Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    width:                  parent.width
+                    horizontalAlignment:    Text.AlignHCenter
                     text:       _btn.icon
                     color:      _btn.active ? "#1A6FBB" : "#8B98B0"
                     font.pixelSize: ScreenTools.defaultFontPixelHeight * 1.25
                 }
                 Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
+                    width:                  parent.width
+                    horizontalAlignment:    Text.AlignHCenter
+                    elide:                  Text.ElideMiddle
                     text:            _btn.label
                     color:           _btn.active ? "#F0F4FF" : "#8B98B0"
-                    font.pixelSize:  ScreenTools.smallFontPixelSize * 0.85
-                    font.letterSpacing: 1.2
+                    font.pixelSize:  ScreenTools.smallFontPixelSize * 0.82
+                    font.letterSpacing: 0.8
                 }
             }
         }
