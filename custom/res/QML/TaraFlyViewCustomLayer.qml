@@ -194,16 +194,44 @@ Item {
         return _colorAlert
     }
 
-    // ── Phase 7A: Mission progress ────────────────────────────────────────────
+    // ── Mission state ─────────────────────────────────────────────────────────
     property var  _missionController: globals.planMasterControllerFlyView
                                        ? globals.planMasterControllerFlyView.missionController
                                        : null
+    // missionItemCount: populated when GCS syncs from vehicle in FlyView.
+    // missionFlightMode: firmware-independent "Auto" equivalent; triggers sync automatically.
     property int  _missionTotal:   _missionController
-                                    ? Math.max(0, _missionController.visualItems.count - 1) : 0
+                                    ? Math.max(0, _missionController.missionItemCount) : 0
     property int  _missionCurrent: _vehicleActive ? _activeVehicle.missionItemCurrentIndex : 0
+    // missionActive: armed in Auto/mission flight mode.
     property bool _missionActive:  _vehicleActive
-                                    && _activeVehicle.flightMode === "Auto"
-                                    && _missionTotal > 0
+                                    && _activeVehicle.armed
+                                    && _activeVehicle.flightMode === _activeVehicle.missionFlightMode
+
+    // Mission progress fraction (0.0–1.0), clamped
+    readonly property real _missionFrac: (_missionTotal > 0)
+        ? Math.min(1.0, Math.max(0.0, _missionCurrent / _missionTotal)) : 0.0
+
+    // Total mission distance and remaining (metres)
+    readonly property real _missionDistTotal: (_missionController && _missionController.missionDistance > 0)
+        ? _missionController.missionDistance : -1
+    readonly property real _missionDistRemain: (_missionDistTotal > 0)
+        ? _missionDistTotal * (1.0 - _missionFrac) : -1
+
+    // Total mission time and remaining (seconds)
+    readonly property real _missionTimeTotal: (_missionController && _missionController.missionTime > 0)
+        ? _missionController.missionTime : -1
+    readonly property real _missionTimeRemain: (_missionTimeTotal > 0)
+        ? _missionTimeTotal * (1.0 - _missionFrac) : -1
+
+    // Survey verdict: 0=unknown, 1=on-track, 2=marginal, 3=abort
+    readonly property int _surveyVerdict: {
+        var bal = _battAtLanding
+        if (bal < 0) return 0
+        if (bal >= 25) return 1   // ON TRACK
+        if (bal >= 15) return 2   // MARGINAL
+        return 3                  // ABORT
+    }
 
     // TARA brand colours
     readonly property color _colorMidnight:  "#0A0E1A"
@@ -309,46 +337,233 @@ Item {
     // Invisible spacer — id referenced by missionProgressStrip for anchoring
     Item { id: _critBattBanner; anchors.top: statusDock.bottom; height: 0; visible: false }
 
-    // ── Mission progress strip ─────────────────────────────────────────────────
+    // ── Survey Overlay — mission decision strip ───────────────────────────────
+    // Shows only when a mission is active. Answers 5 pilot decisions in ≤3s scan:
+    // 1. Can I finish? (verdict badge)  2. Battery at completion  3. Progress %
+    // 4. Active route point  5. Time remaining
     Item {
-        id:                       missionProgressStrip
-        visible:                  _missionActive
+        id:      missionProgressStrip
+        visible: _missionActive
         anchors.top:              statusDock.bottom
         anchors.topMargin:        _margins * 0.5
         anchors.horizontalCenter: statusDock.horizontalCenter
         width:                    statusDock.width
-        height:                   ScreenTools.defaultFontPixelHeight * 1.8
+        height:                   _fh * 4.4
         z:                        QGroundControl.zOrderTopMost
 
-        // Track bar
+        // Verdict colour resolved once, used by multiple children
+        readonly property color _vColor:
+            _surveyVerdict === 1 ? _colorSignal :
+            _surveyVerdict === 2 ? _colorWarning :
+            _surveyVerdict === 3 ? _colorAlert   : Qt.rgba(0.55, 0.6, 0.69, 0.7)
+
+        // Background card
         Rectangle {
-            id: _progTrack
-            anchors.top:  parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 3
-            radius: 2
-            color:  Qt.rgba(1, 1, 1, 0.1)
+            anchors.fill: parent
+            radius:        _fh * 0.55
+            color:         Qt.rgba(0.04, 0.07, 0.12, 0.88)
+            border.color:  parent._vColor
+            border.width:  1
+        }
+
+        // ── Progress fill bar (full-width, bottom of card) ────────────────
+        Item {
+            id: _bar
+            anchors.left:         parent.left
+            anchors.right:        parent.right
+            anchors.bottom:       parent.bottom
+            anchors.leftMargin:   2
+            anchors.rightMargin:  2
+            anchors.bottomMargin: 2
+            height: _fh * 0.38
+            clip: true
 
             Rectangle {
-                width:  parent.width * Math.min(1.0, Math.max(0, _missionCurrent) / Math.max(1, _missionTotal))
+                anchors.fill: parent
+                radius: _fh * 0.35
+                color: Qt.rgba(1, 1, 1, 0.06)
+            }
+            Rectangle {
+                width:  parent.width * _missionFrac
                 height: parent.height
-                radius: parent.radius
-                color:  _colorSignal
-
-                Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+                radius: _fh * 0.35
+                color:  missionProgressStrip._vColor
+                opacity: 0.55
+                Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
             }
         }
 
-        // Route progress label
-        Text {
-            anchors.top:              _progTrack.bottom
-            anchors.topMargin:        3
-            anchors.horizontalCenter: parent.horizontalCenter
-            text:            "Route Point " + Math.max(0, _missionCurrent) + " of " + _missionTotal
-            color:           _colorSubtext
-            font.pixelSize:  ScreenTools.smallFontPixelSize * 0.85
-            font.letterSpacing: 1
+        // ── Three-zone layout ──────────────────────────────────────────────
+        Row {
+            anchors.left:         parent.left
+            anchors.right:        parent.right
+            anchors.top:          parent.top
+            anchors.bottom:       _bar.top
+            anchors.margins:      _fh * 0.5
+            anchors.bottomMargin: _fh * 0.25
+
+            // ── Zone 1 (left 38%): Progress % ─────────────────────────────
+            Item {
+                width:  parent.width * 0.38
+                height: parent.height
+
+                Column {
+                    anchors.centerIn: parent
+                    spacing: _fh * 0.1
+
+                    // Big percentage — primary visual anchor
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text:           Math.round(_missionFrac * 100) + "%"
+                        color:          _colorText
+                        font.pixelSize: _fh * 1.7
+                        font.weight:    Font.Medium
+                    }
+
+                    // Progress bar (compact, horizontal)
+                    Item {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width:  _fh * 5.5
+                        height: _fh * 0.32
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: height * 0.5
+                            color: Qt.rgba(1, 1, 1, 0.08)
+                        }
+                        Rectangle {
+                            width:  parent.width * _missionFrac
+                            height: parent.height
+                            radius: parent.radius
+                            color:  missionProgressStrip._vColor
+                            Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+                        }
+                    }
+
+                    // Sub-label
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text:           "MISSION"
+                        color:          Qt.rgba(0.55, 0.6, 0.69, 0.5)
+                        font.pixelSize: ScreenTools.smallFontPixelSize * 0.78
+                        font.letterSpacing: 1.0
+                    }
+                }
+            }
+
+            // Divider
+            Rectangle {
+                width:   1
+                height:  parent.height * 0.7
+                anchors.verticalCenter: parent.verticalCenter
+                color:   Qt.rgba(1, 1, 1, 0.07)
+            }
+
+            // ── Zone 2 (centre 30%): Route Point + Time ───────────────────
+            Item {
+                width:  parent.width * 0.30
+                height: parent.height
+
+                Column {
+                    anchors.centerIn: parent
+                    spacing: _fh * 0.15
+
+                    // Route point — answers "which segment?"
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: {
+                            var cur = Math.max(0, _missionCurrent)
+                            var tot = Math.max(1, _missionTotal)
+                            return "RP " + cur + " / " + tot
+                        }
+                        color:          _colorText
+                        font.pixelSize: _fh * 1.05
+                        font.weight:    Font.Medium
+                    }
+
+                    // Time remaining
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: {
+                            if (_missionTimeRemain <= 0) return "—"
+                            var s = Math.round(_missionTimeRemain)
+                            var m = Math.floor(s / 60)
+                            var ss = s - m * 60
+                            return m + ":" + (ss < 10 ? "0" : "") + ss + " left"
+                        }
+                        color:          _colorSubtext
+                        font.pixelSize: _fh * 0.82
+                    }
+                }
+            }
+
+            // Divider
+            Rectangle {
+                width:   1
+                height:  parent.height * 0.7
+                anchors.verticalCenter: parent.verticalCenter
+                color:   Qt.rgba(1, 1, 1, 0.07)
+            }
+
+            // ── Zone 3 (right 32%): Battery at landing + verdict ──────────
+            Item {
+                width:  parent.width - (parent.width * 0.38) - (parent.width * 0.30) - 2
+                height: parent.height
+
+                Column {
+                    anchors.centerIn: parent
+                    spacing: _fh * 0.15
+
+                    // Battery at completion — primary number
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: _battAtLanding >= 0 ? Math.round(_battAtLanding) + "%" : "—"
+                        color:          missionProgressStrip._vColor
+                        font.pixelSize: _fh * 1.05
+                        font.weight:    Font.Medium
+                    }
+
+                    // Verdict badge — the single answer to "Can I finish?"
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        height: _fh * 0.95
+                        width:  _verdictText.implicitWidth + _fh * 1.2
+                        radius: height * 0.5
+                        color: {
+                            if (_surveyVerdict === 1) return Qt.rgba(0.0,  0.83, 0.67, 0.15)
+                            if (_surveyVerdict === 2) return Qt.rgba(0.96, 0.62, 0.04, 0.15)
+                            if (_surveyVerdict === 3) return Qt.rgba(0.94, 0.27, 0.27, 0.18)
+                            return Qt.rgba(0.55, 0.6, 0.69, 0.12)
+                        }
+                        border.color: missionProgressStrip._vColor
+                        border.width: 1
+
+                        Text {
+                            id: _verdictText
+                            anchors.centerIn: parent
+                            text: {
+                                if (_surveyVerdict === 1) return "ON TRACK"
+                                if (_surveyVerdict === 2) return "MARGINAL"
+                                if (_surveyVerdict === 3) return "ABORT"
+                                return "ESTIMATING"
+                            }
+                            color:          missionProgressStrip._vColor
+                            font.pixelSize: ScreenTools.smallFontPixelSize * 0.82
+                            font.weight:    Font.Medium
+                            font.letterSpacing: 0.8
+                        }
+                    }
+
+                    // Sub-label
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text:           "AT LANDING"
+                        color:          Qt.rgba(0.55, 0.6, 0.69, 0.5)
+                        font.pixelSize: ScreenTools.smallFontPixelSize * 0.72
+                        font.letterSpacing: 1.0
+                    }
+                }
+            }
         }
     }
 
