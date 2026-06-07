@@ -250,14 +250,14 @@ ApplicationWindow {
     }
 
     // ── Tool drawer (Setup / Settings / Analyze) ──────────────────────────────
-    Drawer {
+    // Positioned after sidebar so the sidebar stays visible when tools are open.
+    Item {
         id:             toolDrawer
-        width:          mainWindow.width
+        x:              taraSidebar.visible ? taraSidebar.width : 0
+        y:              0
+        width:          mainWindow.width - (taraSidebar.visible ? taraSidebar.width : 0)
         height:         mainWindow.height
-        edge:           Qt.LeftEdge
-        dragMargin:     0
-        closePolicy:    Drawer.NoAutoClose
-        interactive:    false
+        z:              QGroundControl.zOrderTopMost
         visible:        false
 
         property alias backIcon:    backIcon.source
@@ -265,7 +265,10 @@ ApplicationWindow {
         property alias toolSource:  toolDrawerLoader.source
         property alias toolIcon:    toolIcon.source
 
-        onClosed: { toolDrawer.toolSource = "" }
+        onVisibleChanged: { if (!visible) toolDrawerLoader.source = "" }
+
+        // Opaque background so views beneath are fully covered
+        Rectangle { anchors.fill: parent; color: "#0A0E1A" }
 
         // TARA-branded drawer header — replaces QGC paper-plane toolbar
         Rectangle {

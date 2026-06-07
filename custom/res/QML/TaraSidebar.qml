@@ -67,18 +67,42 @@ Item {
             anchors.left:   parent.left
             anchors.right:  parent.right
 
-            // ── Logo area ─────────────────────────────────────────────────
+            // ── Vehicle status cap — operational info replaces logo ────────
             Item {
                 width:  parent.width
-                height: parent.width  // square
+                height: ScreenTools.defaultFontPixelHeight * 3.2
 
-                Image {
+                readonly property var  _v:     QGroundControl.multiVehicleManager.activeVehicle
+                readonly property bool _armed: _v ? _v.armed : false
+                readonly property color _dotColor: {
+                    if (!_v)       return "#3A4A5A"
+                    if (_v.armed)  return "#EF4444"
+                    var bOk = _v.battery.percentRemaining.rawValue < 0 ||
+                              _v.battery.percentRemaining.rawValue > 20
+                    var gOk = _v.gps.count.rawValue >= 6
+                    return (bOk && gOk) ? "#00D4AA" : "#F59E0B"
+                }
+                readonly property string _label: {
+                    if (!_v) return "NO LINK"
+                    return _v.armed ? "ARMED" : "LINKED"
+                }
+
+                Column {
                     anchors.centerIn: parent
-                    source:           "qrc:/Tara/TaraLogoMark"
-                    width:            parent.width * 0.65
-                    height:           width
-                    fillMode:         Image.PreserveAspectFit
-                    mipmap:           true
+                    spacing:          3
+
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 10; height: 10; radius: 5
+                        color: parent.parent._dotColor
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text:           parent.parent._label
+                        color:          _colorSubtext
+                        font.pixelSize: ScreenTools.smallFontPixelSize * 0.72
+                        font.letterSpacing: 0.8
+                    }
                 }
 
                 MouseArea {

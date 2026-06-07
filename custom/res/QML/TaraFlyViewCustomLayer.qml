@@ -598,27 +598,6 @@ Item {
     }   // flightActionsBar
 
     // ════════════════════════════════════════════════════════════════════════
-    // TARA branding watermark — bottom-right corner, subtle
-    // ════════════════════════════════════════════════════════════════════════
-    Row {
-        anchors.right:        parent.right
-        anchors.bottom:       parent.bottom
-        anchors.rightMargin:  parentToolInsets.rightEdgeBottomInset + _margins * 2
-        anchors.bottomMargin: parentToolInsets.bottomEdgeRightInset + _margins
-        z:                    QGroundControl.zOrderWidgets
-        opacity:              0.35
-
-        Text {
-            text:            "TARA GCS"
-            color:           _colorSubtext
-            font.pixelSize:  ScreenTools.smallFontPixelSize
-            font.letterSpacing: 2
-            font.weight:     Font.Medium
-            anchors.verticalCenter: parent.verticalCenter
-        }
-    }
-
-    // ════════════════════════════════════════════════════════════════════════
     // FLIGHT INSIGHTS PANEL — toggled from status dock tap
     // ════════════════════════════════════════════════════════════════════════
     property bool _insightsPanelOpen: false
