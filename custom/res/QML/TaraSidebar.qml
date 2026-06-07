@@ -126,10 +126,10 @@ Item {
                 onClicked: mainWindow.showFlyView()
             }
 
-            // ── Plan View ─────────────────────────────────────────────────
+            // ── Plan / Missions ───────────────────────────────────────────
             TaraSidebarButton {
                 icon:     "⬡"
-                label:    "PLAN"
+                label:    "MISSIONS"
                 active:   currentView === 1
                 onClicked: mainWindow.showPlanView()
             }
@@ -147,7 +147,7 @@ Item {
             // ── Flight Records ────────────────────────────────────────────
             TaraSidebarButton {
                 icon:      "◈"
-                label:     "FLIGHTS"
+                label:     "RECORDS"
                 active:    currentView === 2
                 onClicked: mainWindow.showAnalyzeTool()
             }
@@ -166,18 +166,18 @@ Item {
                 color:  _colorBorder
             }
 
-            // ── Vehicle Setup ─────────────────────────────────────────────
+            // ── Vehicle / Aircraft Setup ──────────────────────────────────
             TaraSidebarButton {
                 icon:      "⚙"
-                label:     "SETUP"
+                label:     "AIRCRAFT"
                 active:    currentView === 2
                 onClicked: mainWindow.showSetupTool()
             }
 
-            // ── App Settings ──────────────────────────────────────────────
+            // ── App Preferences ───────────────────────────────────────────
             TaraSidebarButton {
                 icon:      "☰"
-                label:     "CONFIG"
+                label:     "SETTINGS"
                 active:    false
                 onClicked: mainWindow.showSettingsTool()
             }
@@ -196,7 +196,7 @@ Item {
     component TaraSidebarButton: Item {
         id: _btn
         width:  parent.width
-        height: parent.width  // square buttons
+        height: Math.max(parent.width, 64)
 
         property string icon:        ""
         property string label:       ""

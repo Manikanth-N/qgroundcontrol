@@ -183,7 +183,21 @@ Item {
         layer.enabled: _vehicleActive
         layer.effect:  null
 
-        // ── Critical battery pulsing alarm border ──────────────────────────
+        // ── Battery warning border — amber at 15–20% ───────────────────────
+        Rectangle {
+            anchors.fill: parent
+            radius:       parent.radius
+            color:        "transparent"
+            border.color: _colorWarning
+            border.width: 2
+            visible:      _vehicleActive
+                          && _activeVehicle !== null
+                          && _activeVehicle.battery.percentRemaining.rawValue >= 0
+                          && _activeVehicle.battery.percentRemaining.rawValue >= 15
+                          && _activeVehicle.battery.percentRemaining.rawValue < 20
+        }
+
+        // ── Critical battery pulsing alarm border — red below 15% ──────────
         Rectangle {
             id: _battAlarmOverlay
             anchors.fill: parent
@@ -200,8 +214,8 @@ Item {
             SequentialAnimation on opacity {
                 running: _battAlarmOverlay.visible
                 loops:   Animation.Infinite
-                NumberAnimation { to: 1.0; duration: 600; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 0.0; duration: 600; easing.type: Easing.InOutSine }
+                NumberAnimation { to: 1.0; duration: 500; easing.type: Easing.InOutSine }
+                NumberAnimation { to: 0.2; duration: 500; easing.type: Easing.InOutSine }
             }
         }
 
@@ -231,7 +245,7 @@ Item {
                     iconText:   "⬡"
                     iconColor:  _vehicleActive ? _colorSignal : _colorSubtext
                     valueText:  _vehicleActive
-                                 ? (_activeVehicle.id > 0 ? "SYSID " + _activeVehicle.id : "CONNECTED")
+                                 ? (_activeVehicle.id > 0 ? "UAV-" + _activeVehicle.id : "LINKED")
                                  : "NO VEHICLE"
                     valueColor: _vehicleActive ? _colorText : _colorSubtext
                 }
@@ -326,21 +340,23 @@ Item {
 
                 TaraDivider { visible: _vehicleActive }
 
-                // ── Link RSSI ──────────────────────────────────────────────
+                // ── Link signal strength ───────────────────────────────────
                 TaraStatusChip {
                     visible:    _vehicleActive
-                    iconText:   "▲▼"
+                    iconText:   "LINK"
                     iconColor:  rssiColor()
                     valueText: {
                         if (!_vehicleActive) return "—"
                         var r = _activeVehicle.telemetryLRSSI
-                        return (r !== 0) ? r + " dB" : "—"
+                        if (r === 0)  return "DIRECT"
+                        var pct = Math.max(0, Math.min(100, Math.round((r + 100) * 2)))
+                        return pct + "%"
                     }
                     valueColor: rssiColor()
                     function rssiColor() {
                         if (!_vehicleActive) return _colorSubtext
                         var r = _activeVehicle.telemetryLRSSI
-                        if (r === 0)  return _colorSubtext
+                        if (r === 0)  return _colorSignal
                         if (r < -85)  return _colorAlert
                         if (r < -75)  return _colorWarning
                         return _colorSignal
@@ -352,7 +368,7 @@ Item {
                 // ── Wind speed + direction ─────────────────────────────────
                 TaraStatusChip {
                     visible:    _vehicleActive
-                    iconText:   "~"
+                    iconText:   "WIND"
                     iconColor:  windColor()
                     valueText: {
                         if (!_vehicleActive) return "—"
@@ -402,6 +418,71 @@ Item {
         }   // Column
     }   // statusDock
 
+    // ════════════════════════════════════════════════════════════════════════
+    // CRITICAL BATTERY BANNER — <10%, shown below status dock, RTL prompt
+    // ════════════════════════════════════════════════════════════════════════
+    Rectangle {
+        id: _critBattBanner
+        property bool _show: _vehicleActive
+                             && _activeVehicle !== null
+                             && _activeVehicle.battery.percentRemaining.rawValue >= 0
+                             && _activeVehicle.battery.percentRemaining.rawValue < 10
+
+        visible:                  _show
+        anchors.top:              statusDock.bottom
+        anchors.topMargin:        _margins * 0.5
+        anchors.horizontalCenter: statusDock.horizontalCenter
+        width:                    statusDock.width
+        height:                   ScreenTools.defaultFontPixelHeight * 2.2
+        radius:                   ScreenTools.defaultFontPixelHeight * 0.4
+        color:                    Qt.rgba(0.94, 0.27, 0.27, 0.25)
+        border.color:             _colorAlert
+        border.width:             1
+        z:                        QGroundControl.zOrderTopMost
+
+        SequentialAnimation on opacity {
+            running: _critBattBanner._show
+            loops:   Animation.Infinite
+            NumberAnimation { to: 1.0; duration: 400; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 0.6; duration: 400; easing.type: Easing.InOutSine }
+        }
+
+        Row {
+            anchors.centerIn: parent
+            spacing: ScreenTools.defaultFontPixelWidth * 1.5
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text:           "⚡ BATTERY CRITICAL"
+                color:          _colorAlert
+                font.pixelSize: ScreenTools.defaultFontPixelHeight * 0.88
+                font.weight:    Font.Bold
+                font.letterSpacing: 1.5
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text:           "·"
+                color:          Qt.rgba(0.94, 0.27, 0.27, 0.5)
+                font.pixelSize: ScreenTools.defaultFontPixelHeight * 0.88
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text:           "RETURN TO HOME NOW"
+                color:          "#FFFFFF"
+                font.pixelSize: ScreenTools.defaultFontPixelHeight * 0.88
+                font.weight:    Font.Bold
+                font.letterSpacing: 1.5
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: {
+                globals.guidedControllerFlyView.closeAll()
+                globals.guidedControllerFlyView.confirmAction(globals.guidedControllerFlyView.actionRTL)
+            }
+        }
+    }
+
     // ── Mission progress strip ─────────────────────────────────────────────────
     Item {
         id:                       missionProgressStrip
@@ -433,12 +514,12 @@ Item {
             }
         }
 
-        // WP label
+        // Route progress label
         Text {
             anchors.top:              _progTrack.bottom
             anchors.topMargin:        3
             anchors.horizontalCenter: parent.horizontalCenter
-            text:            "WP " + Math.max(0, _missionCurrent) + " / " + _missionTotal
+            text:            "Route Point " + Math.max(0, _missionCurrent) + " of " + _missionTotal
             color:           _colorSubtext
             font.pixelSize:  ScreenTools.smallFontPixelSize * 0.85
             font.letterSpacing: 1

@@ -118,7 +118,7 @@ ApplicationWindow {
         toolDrawer.visible    = true
     }
 
-    function showAnalyzeTool()   { showTool(qsTr("Analyze Tools"),        "AnalyzeView.qml", "/qmlimages/Analyze.svg") }
+    function showAnalyzeTool()   { showTool(qsTr("Flight Records"),       "TaraFlightRecordsView.qml", "/qmlimages/Analyze.svg") }
     function showSetupTool()     { showTool(qsTr("Vehicle Setup"),         "SetupView.qml",   "/qmlimages/Gears.svg")  }
     function showSettingsTool()  { showTool(qsTr("Application Settings"),  "AppSettings.qml", "/res/QGCLogoWhite")     }
 
@@ -215,7 +215,7 @@ ApplicationWindow {
         anchors.left:   parent.left
         anchors.top:    parent.top
         anchors.bottom: parent.bottom
-        width:          Math.max(ScreenTools.defaultFontPixelWidth * 7, 56)
+        width:          Math.max(ScreenTools.defaultFontPixelWidth * 8, 72)
         z:              QGroundControl.zOrderTopMost + 1
         currentView:    toolDrawer.visible ? 2 : toolbar.currentToolbar
         visible:        !(QGroundControl.videoManager.fullScreen && flightView.visible)
@@ -570,7 +570,7 @@ ApplicationWindow {
                     SubMenuButton {
                         height:           toolSelectDialog._toolButtonHeight
                         Layout.fillWidth: true
-                        text:             qsTr("Analyze Tools")
+                        text:             qsTr("Flight Records")
                         imageResource:    "/qmlimages/Analyze.svg"
                         imageColor:       qgcPal.text
                         visible:          QGroundControl.corePlugin.showAdvancedUI
