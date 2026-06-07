@@ -479,7 +479,8 @@ ApplicationWindow {
             for (var i = 0; i < vehicles.count; i++) {
                 var v = vehicles.get(i)
                 if (!v) continue
-                var p = (v.battery && v.battery.percentRemaining) ? v.battery.percentRemaining.rawValue : -1
+                var vb0 = (v.batteries && v.batteries.count > 0) ? v.batteries.get(0) : null
+                var p = (vb0 && vb0.percentRemaining) ? vb0.percentRemaining.rawValue : -1
                 if (p >= 0 && p < 10)  { hasCrit = true; break }
                 if (p >= 0 && p < 20)   hasWarn = true
             }

@@ -84,15 +84,14 @@ Rectangle {
 
             // Battery
             TaraReadinessItem {
-                label:  "BATTERY"
-                value:  _av && _av.battery.percentRemaining.rawValue >= 0
-                         ? Math.round(_av.battery.percentRemaining.rawValue) + "%"
-                         : "—"
+                label:  "POWER"
+                readonly property var _fib0: (_av && _av.batteries.count > 0) ? _av.batteries.get(0) : null
+                readonly property real _fip: (_fib0 && _fib0.percentRemaining) ? _fib0.percentRemaining.rawValue : -1
+                value:  _fip >= 0 ? Math.round(_fip) + "%" : "—"
                 status: {
-                    if (!_av) return 0
-                    var p = _av.battery.percentRemaining.rawValue
-                    if (p > 50) return 2
-                    if (p > 25) return 1
+                    if (_fip < 0) return 0
+                    if (_fip > 50) return 2
+                    if (_fip > 25) return 1
                     return 0
                 }
             }

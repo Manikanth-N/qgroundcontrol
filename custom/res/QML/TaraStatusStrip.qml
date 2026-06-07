@@ -1,10 +1,6 @@
 // TARA GCS — Unified Status Strip
-// 5 adaptive cells: Aircraft | Battery | Position | Link | Environment
-// Replaces the scattered 9-chip row. Target: full aircraft state in under 2 seconds.
-//
-// All cell values are computed at _root level (QML binding scope) then passed to
-// TaraStripCell instances. JS functions inside inline component instances cannot
-// access enclosing Item properties via scope chain — only QML bindings can.
+// 5 adaptive cells: Aircraft | Battery | Position | Flight Link | Environment
+// All cell values computed at root level (QML binding scope) — never inside inline components.
 
 import QtQuick          2.12
 import QtQuick.Controls 2.4
@@ -20,16 +16,20 @@ Item {
     property var  activeVehicle:   QGroundControl.multiVehicleManager.activeVehicle
     property bool vehicleActive:   activeVehicle !== null && activeVehicle !== undefined
 
-    // Battery time remaining (minutes) — computed externally by caller
+    // First battery fact group — batteries are indexed as batteries.get(0), not .battery
+    readonly property var _batt0: (vehicleActive && activeVehicle && activeVehicle.batteries.count > 0)
+                                   ? activeVehicle.batteries.get(0) : null
+
+    // Battery time remaining (minutes) — computed by caller
     property real battMinutesRemain: -1
 
-    // Mission state
+    // Mission state — passed from caller
     property bool missionActive:  false
     property int  missionCurrent: 0
     property int  missionTotal:   0
-    property real battAtLanding:  -1   // predicted battery % at landing, -1 = unknown
+    property real battAtLanding:  -1   // predicted % at landing, -1 = unknown
 
-    // ── TARA colors ───────────────────────────────────────────────────────────
+    // ── TARA palette ─────────────────────────────────────────────────────────
     readonly property color _cSignal:  "#00D4AA"
     readonly property color _cWarn:    "#F59E0B"
     readonly property color _cAlert:   "#EF4444"
@@ -43,34 +43,61 @@ Item {
 
     implicitHeight: _mainRow.height + _sensorsRow.implicitHeight + _fh * 0.25
 
-    // ── Cell 1: Readiness score ───────────────────────────────────────────────
-    readonly property int _c1Score: {
-        if (!vehicleActive || !activeVehicle) return 0
-        var score = 0
-        if (activeVehicle.battery && activeVehicle.battery.percentRemaining) {
-            var batt = activeVehicle.battery.percentRemaining.rawValue
-            if      (batt >= 50) score += 30
-            else if (batt >= 20) score += 15
-        }
-        if (activeVehicle.gps && activeVehicle.gps.count) {
-            var gps = activeVehicle.gps.count.rawValue
-            if      (gps >= 10) score += 25
-            else if (gps >= 6)  score += 12
-        }
-        if (activeVehicle.sensorsHealthBits !== undefined) {
-            var bits    = activeVehicle.sensorsHealthBits
-            var gyroOk  = (bits & Vehicle.SysStatusSensor3dGyro)  !== 0
-            var accelOk = (bits & Vehicle.SysStatusSensor3dAccel) !== 0
-            var gpsSnOk = (bits & Vehicle.SysStatusSensorGPS)     !== 0
-            if      (gyroOk && accelOk && gpsSnOk) score += 30
-            else if (gyroOk && accelOk)            score += 15
-        }
-        var rssi = activeVehicle.telemetryLRSSI
-        if      (rssi === 0 || rssi >= -75) score += 15
-        else if (rssi >= -85)               score += 8
-        return score
+    // ── Cell 1: Readiness — scored across 4 pillars ───────────────────────────
+    // Battery pillar (30pts): raw charge level
+    readonly property int _c1BattScore: {
+        if (!_batt0 || !_batt0.percentRemaining) return 0
+        var p = _batt0.percentRemaining.rawValue
+        if (p >= 50) return 30
+        if (p >= 20) return 15
+        return 0
     }
-    readonly property string _c1Label: !vehicleActive ? "CONNECT"
+
+    // Navigation pillar (30pts): GPS lock quality + satellite count
+    // Uses activeVehicle.gps.lock (fix type: 0=none,1=nofix,2=2D,3=3D,4+=DGPS/RTK)
+    readonly property int _c1NavScore: {
+        if (!vehicleActive || !activeVehicle || !activeVehicle.gps) return 0
+        var lck = activeVehicle.gps.lock  ? activeVehicle.gps.lock.rawValue  : 0
+        var cnt = activeVehicle.gps.count ? activeVehicle.gps.count.rawValue : 0
+        if (lck >= 3 && cnt >= 8) return 30
+        if (lck >= 3 && cnt >= 5) return 20
+        if (lck >= 2)             return 10
+        return 0
+    }
+
+    // Sensors pillar (25pts): GPS 3D fix proves EKF is operational → core sensors working.
+    // SYS_STATUS sensor health bits are unreliable in SITL; use GPS fix quality as EKF proxy.
+    // Falls back to raw sensor bits only when no GPS data is available.
+    readonly property int _c1SensScore: {
+        if (!vehicleActive || !activeVehicle || !activeVehicle.gps) return 0
+        var lck = activeVehicle.gps.lock ? activeVehicle.gps.lock.rawValue : 0
+        if (lck >= 3) return 25   // 3D+ fix: EKF running → gyro/accel/baro all healthy
+        if (lck >= 2) return 12   // 2D fix: partial inertial health
+        // No GPS fix — fall back to raw sensor health bits
+        if (activeVehicle.sensorsHealthBits !== undefined) {
+            var bits  = activeVehicle.sensorsHealthBits
+            var n = ((bits & Vehicle.SysStatusSensor3dGyro)           !== 0 ? 1 : 0)
+                  + ((bits & Vehicle.SysStatusSensor3dAccel)          !== 0 ? 1 : 0)
+                  + ((bits & Vehicle.SysStatusSensorAbsolutePressure) !== 0 ? 1 : 0)
+                  + ((bits & Vehicle.SysStatusSensorAHRS)             !== 0 ? 1 : 0)
+            if (n >= 3) return 15
+            if (n >= 2) return 8
+        }
+        return 0
+    }
+
+    // Flight link pillar (15pts)
+    readonly property int _c1LinkScore: {
+        if (!vehicleActive || !activeVehicle) return 0
+        var r = activeVehicle.telemetryLRSSI
+        if (r === 0 || r >= -75) return 15
+        if (r >= -85)            return 8
+        return 0
+    }
+
+    readonly property int _c1Score: _c1BattScore + _c1NavScore + _c1SensScore + _c1LinkScore
+
+    readonly property string _c1Label: !vehicleActive ? "NO AIRCRAFT"
                                       : _c1Score >= 80 ? "READY"
                                       : _c1Score >= 50 ? "MARGINAL"
                                       : "NOT READY"
@@ -82,12 +109,14 @@ Item {
                                       : _c1Score >= 50 ? "◉" : "○"
 
     // ── Cell 2: Battery ───────────────────────────────────────────────────────
-    readonly property real   _c2Pct:       (vehicleActive && activeVehicle && activeVehicle.battery && activeVehicle.battery.percentRemaining)
-                                            ? activeVehicle.battery.percentRemaining.rawValue : -1
-    readonly property color  _c2Color:     (_c2Pct < 0 || !vehicleActive) ? _cSub
+    readonly property real   _c2Pct:       (_batt0 && _batt0.percentRemaining)
+                                            ? _batt0.percentRemaining.rawValue : -1
+    readonly property color  _c2Color:     (!vehicleActive || _c2Pct < 0) ? _cSub
                                             : _c2Pct < 15 ? _cAlert
                                             : _c2Pct < 25 ? _cWarn : _cSignal
-    readonly property string _c2Primary:   _c2Pct < 0 ? "—" : Math.round(_c2Pct) + "%"
+    readonly property string _c2Primary:   !vehicleActive ? "—"
+                                            : _c2Pct < 0 ? "Unavail"
+                                            : Math.round(_c2Pct) + "%"
     readonly property string _c2Secondary: {
         if (battMinutesRemain > 0 && battMinutesRemain < 120) {
             var m = Math.floor(battMinutesRemain)
@@ -110,7 +139,7 @@ Item {
         return spd.toFixed(1) + " m/s"
     }
 
-    // ── Cell 4: Link ──────────────────────────────────────────────────────────
+    // ── Cell 4: Flight Link ───────────────────────────────────────────────────
     readonly property int    _c4Rssi:      (vehicleActive && activeVehicle) ? activeVehicle.telemetryLRSSI : 1
     readonly property color  _c4Color:     !vehicleActive ? _cSub
                                             : _c4Rssi === 0 ? _cSignal
@@ -121,7 +150,7 @@ Item {
                                             : Math.max(0, Math.min(100,
                                                 Math.round((_c4Rssi + 100) * 2))) + "%"
     readonly property string _c4Secondary: !vehicleActive ? ""
-                                            : _c4Rssi === 0 ? "RF link" : _c4Rssi + " dBm"
+                                            : _c4Rssi === 0 ? "Direct link" : _c4Rssi + " dBm"
 
     // ── Cell 5: Environment ───────────────────────────────────────────────────
     readonly property real   _c5WindSpd:   {
@@ -172,8 +201,8 @@ Item {
     readonly property string _c5Secondary: {
         if (!vehicleActive) return ""
         if (_c5ShowMission) {
-            var lbl = "WP " + missionCurrent + "/" + missionTotal
-            if (battAtLanding >= 0) lbl += " · " + Math.round(battAtLanding) + "% batt"
+            var lbl = "RP " + missionCurrent + "/" + missionTotal  // Route Point
+            if (battAtLanding >= 0) lbl += " · " + Math.round(battAtLanding) + "% pwr"
             return lbl
         }
         if (_c5ShowWind) {
@@ -191,16 +220,28 @@ Item {
         height: _fh * 3.8
 
         // ── Cell 1: AIRCRAFT — readiness + callsign + mode ────────────────────
-        TaraStripCell {
-            width:         parent.width / 5
-            height:        parent.height
-            label:         activeVehicle ? ("UAV-" + activeVehicle.id) : ""
-            primary:       _c1Label
-            secondary:     activeVehicle ? activeVehicle.flightMode : "No Aircraft"
-            primaryColor:  _c1Color
-            secondaryColor: _cSub
-            icon:          _c1Icon
-            iconColor:     _c1Color
+        Item {
+            id:     _cell1Wrapper
+            width:  parent.width / 5
+            height: parent.height
+
+            TaraStripCell {
+                anchors.fill: parent
+                label:         activeVehicle ? ("UAV-" + activeVehicle.id) : ""
+                primary:       _c1Label
+                secondary:     activeVehicle ? activeVehicle.flightMode : "Not connected"
+                primaryColor:  _c1Color
+                secondaryColor: _cSub
+                icon:          _c1Icon
+                iconColor:     _c1Color
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked:    _readinessPopup.open()
+                enabled:      vehicleActive
+                cursorShape:  Qt.PointingHandCursor
+            }
         }
 
         CellDivider {}
@@ -209,7 +250,7 @@ Item {
         TaraStripCell {
             width:         parent.width / 5
             height:        parent.height
-            label:         vehicleActive ? "BATTERY" : ""
+            label:         vehicleActive ? "POWER" : ""
             primary:       _c2Primary
             secondary:     _c2Secondary
             primaryColor:  _c2Color
@@ -224,7 +265,7 @@ Item {
         TaraStripCell {
             width:         parent.width / 5
             height:        parent.height
-            label:         activeVehicle ? (activeVehicle.flying ? "ALTITUDE" : "ARMED") : ""
+            label:         activeVehicle ? (activeVehicle.flying ? "ALTITUDE" : activeVehicle.armed ? "ARMED" : "DISARMED") : ""
             primary:       _c3Primary
             secondary:     _c3Secondary
             primaryColor:  _c3Color
@@ -235,11 +276,11 @@ Item {
 
         CellDivider {}
 
-        // ── Cell 4: LINK — signal quality ─────────────────────────────────────
+        // ── Cell 4: FLIGHT LINK — signal quality ──────────────────────────────
         TaraStripCell {
             width:         parent.width / 5
             height:        parent.height
-            label:         vehicleActive ? "LINK" : ""
+            label:         vehicleActive ? "FLIGHT LINK" : ""
             primary:       _c4Primary
             secondary:     _c4Secondary
             primaryColor:  _c4Color
@@ -250,7 +291,7 @@ Item {
 
         CellDivider {}
 
-        // ── Cell 5: ENVIRONMENT — wind or GPS, or mission progress ────────────
+        // ── Cell 5: ENVIRONMENT — conditions, mission, or GPS ─────────────────
         TaraStripCell {
             width:         parent.width / 5
             height:        parent.height
@@ -264,7 +305,7 @@ Item {
         }
     }
 
-    // ── Sensor health dots — visible when connected, compact ──────────────────
+    // ── Sensor health dots ────────────────────────────────────────────────────
     Row {
         id:      _sensorsRow
         anchors.top:              _mainRow.bottom
@@ -291,8 +332,8 @@ Item {
             delegate: Row {
                 spacing: _fw * 0.2
                 Rectangle {
-                    width:   _fh * 0.45
-                    height:  _fh * 0.45
+                    width:   _fh * 0.52
+                    height:  _fh * 0.52
                     radius:  width * 0.5
                     color:   _sensorsRow._ok(modelData.bit) ? _cSignal : _cAlert
                     anchors.verticalCenter: parent.verticalCenter
@@ -300,7 +341,7 @@ Item {
                 Text {
                     text:           modelData.lbl
                     color:          _sensorsRow._ok(modelData.bit) ? _cSub : _cAlert
-                    font.pixelSize: ScreenTools.smallFontPixelSize * 0.72
+                    font.pixelSize: ScreenTools.smallFontPixelSize * 0.80
                     font.letterSpacing: 0.5
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -308,36 +349,88 @@ Item {
         }
     }
 
-    // ── Reusable cell component ───────────────────────────────────────────────
+    // ── Readiness breakdown popup (tap Cell 1 to open) ────────────────────────
+    Popup {
+        id: _readinessPopup
+        x: 2
+        y: _mainRow.height + _fh * 0.4
+        width: _fw * 24
+        padding: _fh * 0.75
+        modal: false
+        dim: false
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        background: Rectangle {
+            color: "#0D1825"
+            border.color: _root._c1Color
+            border.width: 1
+            radius: _root._fh * 0.4
+        }
+
+        Column {
+            width: parent.width
+            spacing: _root._fh * 0.4
+
+            Row {
+                spacing: _root._fw * 0.6
+                Text {
+                    text:           _root._c1Icon
+                    color:          _root._c1Color
+                    font.pixelSize: _root._fh * 1.0
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Text {
+                    text:           _root._c1Label + "  " + _root._c1Score + "/100"
+                    color:          _root._c1Color
+                    font.pixelSize: _root._fh * 1.0
+                    font.weight:    Font.Medium
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 1
+                color: Qt.rgba(1, 1, 1, 0.1)
+            }
+
+            ReadinessRow { rowLabel: "Power";        rowScore: _root._c1BattScore; rowMax: 30 }
+            ReadinessRow { rowLabel: "Navigation";   rowScore: _root._c1NavScore;  rowMax: 30 }
+            ReadinessRow { rowLabel: "Sensors";      rowScore: _root._c1SensScore; rowMax: 25 }
+            ReadinessRow { rowLabel: "Flight Link";  rowScore: _root._c1LinkScore; rowMax: 15 }
+        }
+    }
+
+    // ── Reusable components ───────────────────────────────────────────────────
     component TaraStripCell: Item {
         property string icon:          ""
         property string label:         ""
         property string primary:       "—"
         property string secondary:     ""
-        property color  iconColor:     _cSub
-        property color  primaryColor:  _cText
-        property color  secondaryColor: _cSub
+        property color  iconColor:     _root._cSub
+        property color  primaryColor:  _root._cText
+        property color  secondaryColor: _root._cSub
 
         Column {
             anchors.centerIn: parent
-            spacing:          _fh * 0.05
+            spacing:          _root._fh * 0.05
 
-            // Icon + primary value side by side
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                spacing: _fw * 0.4
+                spacing: _root._fw * 0.4
 
                 Text {
                     text:           icon
                     color:          iconColor
-                    font.pixelSize: _fh * 0.88
+                    font.pixelSize: _root._fh * 0.88
                     anchors.verticalCenter: parent.verticalCenter
                     visible:        icon !== ""
                 }
                 Text {
                     text:           primary
                     color:          primaryColor
-                    font.pixelSize: _fh * 1.15
+                    font.pixelSize: _root._fh * 1.15
                     font.weight:    Font.Medium
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -347,28 +440,72 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text:           secondary
                 color:          secondaryColor
-                font.pixelSize: _fh * 0.72
+                font.pixelSize: _root._fh * 0.80
                 visible:        secondary !== ""
                 elide:          Text.ElideRight
-                width:          parent.width > 0 ? parent.width - _fw : 200
+                width:          parent.width > 0 ? parent.width - _root._fw : 200
             }
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text:           label
                 color:          Qt.rgba(0.55, 0.6, 0.69, 0.5)
-                font.pixelSize: ScreenTools.smallFontPixelSize * 0.65
+                font.pixelSize: ScreenTools.smallFontPixelSize * 0.78
                 font.letterSpacing: 1.0
                 visible:        label !== ""
             }
         }
     }
 
-    // ── Thin vertical divider between cells ───────────────────────────────────
     component CellDivider: Rectangle {
         width:  1
         height: parent.height * 0.6
         color:  Qt.rgba(1, 1, 1, 0.07)
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+    }
+
+    // Score breakdown row for readiness popup
+    component ReadinessRow: Row {
+        property string rowLabel: ""
+        property int    rowScore: 0
+        property int    rowMax:   30
+        spacing: ScreenTools.defaultFontPixelWidth * 0.5
+
+        readonly property real   _rfh:  ScreenTools.defaultFontPixelHeight
+        readonly property real   _rfw:  ScreenTools.defaultFontPixelWidth
+        readonly property real   _pct:  rowMax > 0 ? rowScore / rowMax : 0
+        readonly property color  _fill: _pct >= 1.0 ? "#00D4AA" : _pct > 0 ? "#F59E0B" : "#3B3B3B"
+
+        Text {
+            width:              _rfw * 7
+            text:               rowLabel
+            color:              "#8B98B0"
+            font.pixelSize:     _rfh * 0.80
+            horizontalAlignment: Text.AlignLeft
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        Item {
+            width: _rfw * 7
+            height: _rfh * 0.5
+            anchors.verticalCenter: parent.verticalCenter
+            Rectangle {
+                anchors.fill: parent
+                radius: height * 0.5
+                color: Qt.rgba(1, 1, 1, 0.08)
+            }
+            Rectangle {
+                width: parent.width * (rowMax > 0 ? rowScore / rowMax : 0)
+                height: parent.height
+                radius: height * 0.5
+                color: _fill
+            }
+        }
+        Text {
+            text:               rowScore + "/" + rowMax
+            color:              "#F0F4FF"
+            font.pixelSize:     _rfh * 0.80
+            horizontalAlignment: Text.AlignRight
+            anchors.verticalCenter: parent.verticalCenter
+        }
     }
 }

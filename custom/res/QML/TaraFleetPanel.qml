@@ -185,10 +185,11 @@ Rectangle {
 
                 TaraFleetStat {
                     icon:  "⚡"
-                    value: vehicle && vehicle.battery.percentRemaining.rawValue >= 0
-                            ? Math.round(vehicle.battery.percentRemaining.rawValue) + "%" : "—"
-                    warn:  vehicle ? vehicle.battery.percentRemaining.rawValue < 30 : false
-                    crit:  vehicle ? vehicle.battery.percentRemaining.rawValue < 15 : false
+                    readonly property var _fb0: (vehicle && vehicle.batteries.count > 0) ? vehicle.batteries.get(0) : null
+                    readonly property real _fp: (_fb0 && _fb0.percentRemaining) ? _fb0.percentRemaining.rawValue : -1
+                    value: _fp >= 0 ? Math.round(_fp) + "%" : "—"
+                    warn:  _fp >= 0 && _fp < 30
+                    crit:  _fp >= 0 && _fp < 15
                 }
                 TaraFleetStat {
                     icon:  "◉"

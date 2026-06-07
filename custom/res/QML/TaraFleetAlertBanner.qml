@@ -26,7 +26,8 @@ Item {
             if (!v) continue
 
             // Critical battery
-            var batt = v.battery.percentRemaining.rawValue
+            var fab0 = (v.batteries && v.batteries.count > 0) ? v.batteries.get(0) : null
+            var batt = (fab0 && fab0.percentRemaining) ? fab0.percentRemaining.rawValue : -1
             if (batt >= 0 && batt < 15) {
                 var uid = "batt-" + v.id + "-" + Math.round(batt)
                 if (uid !== _alertId) { _dismissed = false }

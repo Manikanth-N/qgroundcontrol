@@ -41,7 +41,8 @@ Item {
             for (var i = 0; i < vehicles.count; i++) {
                 var v = vehicles.get(i)
                 if (!v) continue
-                var batt = (v.battery && v.battery.percentRemaining) ? v.battery.percentRemaining.rawValue : -1
+                var b0 = (v.batteries && v.batteries.count > 0) ? v.batteries.get(0) : null
+                var batt = (b0 && b0.percentRemaining) ? b0.percentRemaining.rawValue : -1
                 if (batt >= 0 && batt < 15) { crit = true; break }
             }
             _root._anyVehicleCritical = crit
@@ -78,14 +79,15 @@ Item {
                 readonly property color _dotColor: {
                     if (!_v)       return "#3A4A5A"
                     if (_v.armed)  return "#EF4444"
-                    var bPct = (_v.battery && _v.battery.percentRemaining) ? _v.battery.percentRemaining.rawValue : -1
+                    var _b0  = (_v.batteries && _v.batteries.count > 0) ? _v.batteries.get(0) : null
+                    var bPct = (_b0 && _b0.percentRemaining) ? _b0.percentRemaining.rawValue : -1
                     var bOk = bPct < 0 || bPct > 20
                     var gOk = _v.gps.count.rawValue >= 6
                     return (bOk && gOk) ? "#00D4AA" : "#F59E0B"
                 }
                 readonly property string _label: {
-                    if (!_v) return "NO LINK"
-                    return _v.armed ? "ARMED" : "LINKED"
+                    if (!_v) return "OFFLINE"
+                    return _v.armed ? "ARMED" : "CONNECTED"
                 }
 
                 Column {

@@ -28,6 +28,9 @@ Item {
     // ── Internal ──────────────────────────────────────────────────────────────
     property var  _activeVehicle:   QGroundControl.multiVehicleManager.activeVehicle
     property bool _vehicleActive:   _activeVehicle !== null && _activeVehicle !== undefined
+    // First battery fact group — access via batteries.get(0), not .battery
+    readonly property var _batt0: (_vehicleActive && _activeVehicle && _activeVehicle.batteries.count > 0)
+                                   ? _activeVehicle.batteries.get(0) : null
     property real _margins:         ScreenTools.defaultFontPixelWidth * 0.75
     property real _actionPillH:  ScreenTools.defaultFontPixelHeight * 2.6
     property real _actionFontSz: ScreenTools.defaultFontPixelHeight * 0.95
@@ -49,8 +52,8 @@ Item {
         repeat:   true
         running:  _vehicleActive && _activeVehicle !== null && _activeVehicle.armed
         onTriggered: {
-            if (!_vehicleActive) return
-            var pct = _activeVehicle.battery.percentRemaining.rawValue
+            if (!_vehicleActive || !_batt0 || !_batt0.percentRemaining) return
+            var pct = _batt0.percentRemaining.rawValue
             if (pct < 0) return
             var now = Date.now()
             _battHistory.push({ ts: now, pct: pct })
@@ -90,7 +93,8 @@ Item {
                          ? _missionController.missionFlightStatus.totalTime / 60 : -1
         if (totalMin < 0 || totalMin < 0.01) return -1
         var remainMin  = totalMin * remainFrac
-        var pct        = _activeVehicle.battery.percentRemaining.rawValue
+        if (!_batt0 || !_batt0.percentRemaining) return -1
+        var pct        = _batt0.percentRemaining.rawValue
         var usable     = pct - 10
         var ratePerMin = usable / _battMinutesRemain
         return Math.max(0, pct - (ratePerMin * remainMin))
@@ -98,8 +102,8 @@ Item {
 
     // ── Alert watchers — fire into mainWindow.alertSystem ─────────────────────
     // Properties named without underscore prefix so QML onChange handlers are valid
-    property real battPctMonitor: (_vehicleActive && _activeVehicle && _activeVehicle.battery && _activeVehicle.battery.percentRemaining)
-                                   ? _activeVehicle.battery.percentRemaining.rawValue : -1
+    property real battPctMonitor: (_batt0 && _batt0.percentRemaining)
+                                   ? _batt0.percentRemaining.rawValue : -1
     onBattPctMonitorChanged: {
         var AS = mainWindow.alertSystem
         if (!AS) return
@@ -111,14 +115,15 @@ Item {
         else              AS.clearTag("battery")
     }
 
-    property int gpsCntMonitor: _vehicleActive ? _activeVehicle.gps.count.rawValue : -1
+    property int gpsCntMonitor: (_vehicleActive && _activeVehicle && _activeVehicle.gps && _activeVehicle.gps.count)
+                                ? _activeVehicle.gps.count.rawValue : -1
     onGpsCntMonitorChanged: {
         var AS = mainWindow.alertSystem
         if (!AS) return
         var c = gpsCntMonitor
         if (!_vehicleActive || c < 0) { AS.clearTag("gps"); return }
-        if      (c < 6)  AS.add(AS.warning,  "GPS " + c + " sat · Position accuracy degraded", "", "gps")
-        else if (c < 9)  AS.add(AS.caution,  "GPS " + c + " sat · Monitor satellite count",    "", "gps")
+        if      (c < 6)  AS.add(AS.warning,  "GPS " + c + " satellites · Position accuracy degraded", "", "gps")
+        else if (c < 9)  AS.add(AS.caution,  "GPS " + c + " satellites · Monitor satellite count",    "", "gps")
         else             AS.clearTag("gps")
     }
 
@@ -128,34 +133,47 @@ Item {
         if (!AS) return
         var r = rssiMonitor
         if (!_vehicleActive || r === 0) { AS.clearTag("link"); return }
-        if      (r < -90) AS.add(AS.critical, "Link signal critical · " + r + " dBm",  "", "link")
-        else if (r < -85) AS.add(AS.warning,  "Link weak · " + r + " dBm",              "", "link")
-        else if (r < -75) AS.add(AS.caution,  "Link marginal · " + r + " dBm",          "", "link")
+        if      (r < -90) AS.add(AS.critical, "Flight link critical · " + r + " dBm",  "", "link")
+        else if (r < -85) AS.add(AS.warning,  "Flight link weak · " + r + " dBm",      "", "link")
+        else if (r < -75) AS.add(AS.caution,  "Flight link marginal · " + r + " dBm",  "", "link")
         else              AS.clearTag("link")
     }
 
-    // ── Phase 7A: Readiness score (0–100) ────────────────────────────────────
+    // ── Readiness score (4 pillars, 0–100) ───────────────────────────────────
+    // Kept for legacy reference; TaraStatusStrip computes and displays readiness.
     property int _readinessScore: {
         if (!_vehicleActive || !_activeVehicle) return 0
         var score = 0
-        if (_activeVehicle.battery && _activeVehicle.battery.percentRemaining) {
-            var batt = _activeVehicle.battery.percentRemaining.rawValue
+        // Battery (30pts)
+        if (_batt0 && _batt0.percentRemaining) {
+            var batt = _batt0.percentRemaining.rawValue
             if      (batt >= 50) score += 30
             else if (batt >= 20) score += 15
         }
-        if (_activeVehicle.gps && _activeVehicle.gps.count) {
-            var gps = _activeVehicle.gps.count.rawValue
-            if      (gps >= 10) score += 25
-            else if (gps >= 6)  score += 12
+        // Navigation (30pts): GPS lock quality + satellite count
+        if (_activeVehicle.gps) {
+            var lck = _activeVehicle.gps.lock  ? _activeVehicle.gps.lock.rawValue  : 0
+            var cnt = _activeVehicle.gps.count ? _activeVehicle.gps.count.rawValue : 0
+            if      (lck >= 3 && cnt >= 8) score += 30
+            else if (lck >= 3 && cnt >= 5) score += 20
+            else if (lck >= 2)             score += 10
         }
-        if (_activeVehicle.sensorsHealthBits !== undefined) {
-            var bits    = _activeVehicle.sensorsHealthBits
-            var gyroOk  = (bits & Vehicle.SysStatusSensor3dGyro)  !== 0
-            var accelOk = (bits & Vehicle.SysStatusSensor3dAccel) !== 0
-            var gpsSnOk = (bits & Vehicle.SysStatusSensorGPS)     !== 0
-            if      (gyroOk && accelOk && gpsSnOk) score += 30
-            else if (gyroOk && accelOk)            score += 15
+        // Sensors (25pts): GPS 3D fix proves EKF operational → core sensors healthy
+        if (_activeVehicle.gps) {
+            var sLck = _activeVehicle.gps.lock ? _activeVehicle.gps.lock.rawValue : 0
+            if      (sLck >= 3) score += 25
+            else if (sLck >= 2) score += 12
+            else if (_activeVehicle.sensorsHealthBits !== undefined) {
+                var bits = _activeVehicle.sensorsHealthBits
+                var n = ((bits & Vehicle.SysStatusSensor3dGyro)           !== 0 ? 1 : 0)
+                      + ((bits & Vehicle.SysStatusSensor3dAccel)          !== 0 ? 1 : 0)
+                      + ((bits & Vehicle.SysStatusSensorAbsolutePressure) !== 0 ? 1 : 0)
+                      + ((bits & Vehicle.SysStatusSensorAHRS)             !== 0 ? 1 : 0)
+                if      (n >= 3) score += 15
+                else if (n >= 2) score += 8
+            }
         }
+        // Flight link (15pts)
         var rssi = _activeVehicle.telemetryLRSSI
         if      (rssi === 0 || rssi >= -75) score += 15
         else if (rssi >= -85)               score += 8

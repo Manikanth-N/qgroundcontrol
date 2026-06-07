@@ -157,9 +157,10 @@ Item {
                     var warnings = []
                     var v = globals.activeVehicle
                     if (v) {
-                        var batt = v.battery.percentRemaining.rawValue
+                        var pb0  = (v.batteries && v.batteries.count > 0) ? v.batteries.get(0) : null
+                        var batt = (pb0 && pb0.percentRemaining) ? pb0.percentRemaining.rawValue : -1
                         if (batt >= 0 && batt < 50)
-                            warnings.push("⚡ Battery " + Math.round(batt) + "% (recommend ≥50%)")
+                            warnings.push("⚡ Power " + Math.round(batt) + "% (recommend ≥50%)")
                         if (v.gps.count.rawValue < 6)
                             warnings.push("◉ GPS only " + v.gps.count.rawValue + " sats (recommend ≥6)")
                     }
