@@ -64,9 +64,10 @@
         <file alias="QGroundControl/FlightDisplay/TaraFlightInsights.qml">res/QML/TaraFlightInsights.qml</file>
         <!-- SIYI camera panel (colocated so FlyViewCustomLayer can import it as a sibling) -->
         <file alias="QGroundControl/FlightDisplay/TaraSiYiCameraPanel.qml">res/QML/TaraSiYiCameraPanel.qml</file>
-        <!-- Phase 9A: Alert system + unified status strip -->
+        <!-- Phase 9A: Alert system (root-level, used by TaraMainRootWindow) -->
         <file alias="TaraAlertSystem.qml">res/QML/TaraAlertSystem.qml</file>
         <file alias="TaraAlertStrip.qml">res/QML/TaraAlertStrip.qml</file>
-        <file alias="TaraStatusStrip.qml">res/QML/TaraStatusStrip.qml</file>
+        <!-- Phase 9A: Status strip colocated in FlightDisplay/ so FlyViewCustomLayer sees it as unqualified type -->
+        <file alias="QGroundControl/FlightDisplay/TaraStatusStrip.qml">res/QML/TaraStatusStrip.qml</file>
     </qresource>
 </RCC>

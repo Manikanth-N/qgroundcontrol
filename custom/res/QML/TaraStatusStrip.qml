@@ -2,10 +2,9 @@
 // 5 adaptive cells: Aircraft | Battery | Position | Link | Environment
 // Replaces the scattered 9-chip row. Target: full aircraft state in under 2 seconds.
 //
-// Context adaptation:
-//   No vehicle → minimal "CONNECT AIRCRAFT" state
-//   Vehicle connected → all 5 cells
-//   Mission active → Environment cell shows mission progress instead of wind/GPS
+// All cell values are computed at _root level (QML binding scope) then passed to
+// TaraStripCell instances. JS functions inside inline component instances cannot
+// access enclosing Item properties via scope chain — only QML bindings can.
 
 import QtQuick          2.12
 import QtQuick.Controls 2.4
@@ -44,6 +43,147 @@ Item {
 
     implicitHeight: _mainRow.height + _sensorsRow.implicitHeight + _fh * 0.25
 
+    // ── Cell 1: Readiness score ───────────────────────────────────────────────
+    readonly property int _c1Score: {
+        if (!vehicleActive || !activeVehicle) return 0
+        var score = 0
+        if (activeVehicle.battery && activeVehicle.battery.percentRemaining) {
+            var batt = activeVehicle.battery.percentRemaining.rawValue
+            if      (batt >= 50) score += 30
+            else if (batt >= 20) score += 15
+        }
+        if (activeVehicle.gps && activeVehicle.gps.count) {
+            var gps = activeVehicle.gps.count.rawValue
+            if      (gps >= 10) score += 25
+            else if (gps >= 6)  score += 12
+        }
+        if (activeVehicle.sensorsHealthBits !== undefined) {
+            var bits    = activeVehicle.sensorsHealthBits
+            var gyroOk  = (bits & Vehicle.SysStatusSensor3dGyro)  !== 0
+            var accelOk = (bits & Vehicle.SysStatusSensor3dAccel) !== 0
+            var gpsSnOk = (bits & Vehicle.SysStatusSensorGPS)     !== 0
+            if      (gyroOk && accelOk && gpsSnOk) score += 30
+            else if (gyroOk && accelOk)            score += 15
+        }
+        var rssi = activeVehicle.telemetryLRSSI
+        if      (rssi === 0 || rssi >= -75) score += 15
+        else if (rssi >= -85)               score += 8
+        return score
+    }
+    readonly property string _c1Label: !vehicleActive ? "CONNECT"
+                                      : _c1Score >= 80 ? "READY"
+                                      : _c1Score >= 50 ? "MARGINAL"
+                                      : "NOT READY"
+    readonly property color  _c1Color: !vehicleActive ? _cSub
+                                      : _c1Score >= 80 ? _cSignal
+                                      : _c1Score >= 50 ? _cWarn : _cAlert
+    readonly property string _c1Icon:  !vehicleActive ? "○"
+                                      : _c1Score >= 80 ? "●"
+                                      : _c1Score >= 50 ? "◉" : "○"
+
+    // ── Cell 2: Battery ───────────────────────────────────────────────────────
+    readonly property real   _c2Pct:       (vehicleActive && activeVehicle && activeVehicle.battery && activeVehicle.battery.percentRemaining)
+                                            ? activeVehicle.battery.percentRemaining.rawValue : -1
+    readonly property color  _c2Color:     (_c2Pct < 0 || !vehicleActive) ? _cSub
+                                            : _c2Pct < 15 ? _cAlert
+                                            : _c2Pct < 25 ? _cWarn : _cSignal
+    readonly property string _c2Primary:   _c2Pct < 0 ? "—" : Math.round(_c2Pct) + "%"
+    readonly property string _c2Secondary: {
+        if (battMinutesRemain > 0 && battMinutesRemain < 120) {
+            var m = Math.floor(battMinutesRemain)
+            var s = Math.round((battMinutesRemain - m) * 60)
+            return m + ":" + (s < 10 ? "0" : "") + s + " left"
+        }
+        return ""
+    }
+
+    // ── Cell 3: Position ──────────────────────────────────────────────────────
+    readonly property real   _c3AltM:      (vehicleActive && activeVehicle && activeVehicle.altitudeRelative)
+                                            ? activeVehicle.altitudeRelative.rawValue : -9999
+    readonly property color  _c3Color:     (!vehicleActive || _c3AltM < -9000) ? _cSub
+                                            : _c3AltM > 120 ? _cWarn : _cText
+    readonly property string _c3Primary:   _c3AltM < -9000 ? "—" : _c3AltM.toFixed(1) + " m"
+    readonly property string _c3Secondary: {
+        if (!vehicleActive || !activeVehicle || !activeVehicle.groundSpeed) return ""
+        var spd = activeVehicle.groundSpeed.rawValue
+        if (isNaN(spd)) return ""
+        return spd.toFixed(1) + " m/s"
+    }
+
+    // ── Cell 4: Link ──────────────────────────────────────────────────────────
+    readonly property int    _c4Rssi:      (vehicleActive && activeVehicle) ? activeVehicle.telemetryLRSSI : 1
+    readonly property color  _c4Color:     !vehicleActive ? _cSub
+                                            : _c4Rssi === 0 ? _cSignal
+                                            : _c4Rssi < -85 ? _cAlert
+                                            : _c4Rssi < -75 ? _cWarn : _cSignal
+    readonly property string _c4Primary:   !vehicleActive ? "—"
+                                            : _c4Rssi === 0 ? "DIRECT"
+                                            : Math.max(0, Math.min(100,
+                                                Math.round((_c4Rssi + 100) * 2))) + "%"
+    readonly property string _c4Secondary: !vehicleActive ? ""
+                                            : _c4Rssi === 0 ? "RF link" : _c4Rssi + " dBm"
+
+    // ── Cell 5: Environment ───────────────────────────────────────────────────
+    readonly property real   _c5WindSpd:   {
+        if (!vehicleActive || !activeVehicle || !activeVehicle.wind) return -1
+        var s = activeVehicle.wind.speed.rawValue
+        return (isNaN(s) || s < 0) ? -1 : s
+    }
+    readonly property string _c5WindDir:   {
+        if (!vehicleActive || !activeVehicle || !activeVehicle.wind) return ""
+        var deg  = activeVehicle.wind.direction.rawValue
+        if (isNaN(deg) || deg < 0) return ""
+        var dirs = ["N","NE","E","SE","S","SW","W","NW"]
+        return dirs[Math.round(deg / 45) % 8]
+    }
+    readonly property int    _c5GpsCnt:    (vehicleActive && activeVehicle && activeVehicle.gps && activeVehicle.gps.count)
+                                            ? activeVehicle.gps.count.rawValue : -1
+    readonly property bool   _c5ShowMission: missionActive && missionTotal > 0
+    readonly property bool   _c5ShowWind:    !_c5ShowMission && _c5WindSpd >= 4
+    readonly property string _c5Label:     !vehicleActive ? ""
+                                            : _c5ShowMission ? "MISSION"
+                                            : _c5ShowWind    ? "WIND" : "GPS"
+    readonly property string _c5Icon:      _c5ShowMission ? "◈" : _c5ShowWind ? "↗" : "◉"
+    readonly property color  _c5Color:     {
+        if (!vehicleActive) return _cSub
+        if (_c5ShowMission) {
+            if (battAtLanding >= 0 && battAtLanding < 15) return _cAlert
+            if (battAtLanding >= 0 && battAtLanding < 25) return _cWarn
+            return _cHorizon
+        }
+        if (_c5ShowWind) {
+            if (_c5WindSpd > 12) return _cAlert
+            if (_c5WindSpd > 8)  return _cWarn
+            return _cText
+        }
+        if (_c5GpsCnt < 6)  return _cAlert
+        if (_c5GpsCnt < 10) return _cWarn
+        return _cSignal
+    }
+    readonly property string _c5Primary:   {
+        if (!vehicleActive) return "—"
+        if (_c5ShowMission) {
+            var pct = missionTotal > 0 ? Math.round(missionCurrent * 100 / missionTotal) : 0
+            return pct + "%"
+        }
+        if (_c5ShowWind) return _c5WindSpd.toFixed(1) + " " + _c5WindDir
+        return _c5GpsCnt >= 0 ? _c5GpsCnt + " sat" : "—"
+    }
+    readonly property string _c5Secondary: {
+        if (!vehicleActive) return ""
+        if (_c5ShowMission) {
+            var lbl = "WP " + missionCurrent + "/" + missionTotal
+            if (battAtLanding >= 0) lbl += " · " + Math.round(battAtLanding) + "% batt"
+            return lbl
+        }
+        if (_c5ShowWind) {
+            if (_c5WindSpd > 12) return "Above limit"
+            if (_c5WindSpd > 8)  return "High — caution"
+            return "Acceptable"
+        }
+        return "3D Fix"
+    }
+
     // ── 5-cell status row ─────────────────────────────────────────────────────
     Row {
         id:     _mainRow
@@ -52,273 +192,75 @@ Item {
 
         // ── Cell 1: AIRCRAFT — readiness + callsign + mode ────────────────────
         TaraStripCell {
-            width:    parent.width / 5
-            height:   parent.height
-
-            label:   vehicleActive ? ("UAV-" + activeVehicle.id) : ""
-            primary: _readinessLabel()
-            secondary: vehicleActive ? activeVehicle.flightMode : "No Aircraft"
-            primaryColor:  _readinessColor()
+            width:         parent.width / 5
+            height:        parent.height
+            label:         activeVehicle ? ("UAV-" + activeVehicle.id) : ""
+            primary:       _c1Label
+            secondary:     activeVehicle ? activeVehicle.flightMode : "No Aircraft"
+            primaryColor:  _c1Color
             secondaryColor: _cSub
-            icon: _readinessIcon()
-            iconColor: _readinessColor()
-
-            function _readinessLabel() {
-                if (!vehicleActive) return "CONNECT"
-                var s = _readinessScore()
-                if (s >= 80) return "READY"
-                if (s >= 50) return "MARGINAL"
-                return "NOT READY"
-            }
-            function _readinessColor() {
-                if (!vehicleActive) return _cSub
-                var s = _readinessScore()
-                if (s >= 80) return _cSignal
-                if (s >= 50) return _cWarn
-                return _cAlert
-            }
-            function _readinessIcon() {
-                if (!vehicleActive) return "○"
-                var s = _readinessScore()
-                if (s >= 80) return "●"
-                if (s >= 50) return "◉"
-                return "○"
-            }
-            function _readinessScore() {
-                if (!vehicleActive) return 0
-                var score = 0
-                var batt  = activeVehicle.battery.percentRemaining.rawValue
-                if      (batt >= 50) score += 30
-                else if (batt >= 20) score += 15
-                var gps = activeVehicle.gps.count.rawValue
-                if      (gps >= 10) score += 25
-                else if (gps >= 6)  score += 12
-                var bits    = activeVehicle.sensorsHealthBits
-                var gyroOk  = (bits & Vehicle.SysStatusSensor3dGyro)  !== 0
-                var accelOk = (bits & Vehicle.SysStatusSensor3dAccel) !== 0
-                var gpsSnOk = (bits & Vehicle.SysStatusSensorGPS)     !== 0
-                if      (gyroOk && accelOk && gpsSnOk) score += 30
-                else if (gyroOk && accelOk)             score += 15
-                var rssi = activeVehicle.telemetryLRSSI
-                if      (rssi === 0 || rssi >= -75) score += 15
-                else if (rssi >= -85)               score += 8
-                return score
-            }
+            icon:          _c1Icon
+            iconColor:     _c1Color
         }
 
         CellDivider {}
 
         // ── Cell 2: BATTERY — % + time remaining ──────────────────────────────
         TaraStripCell {
-            width:    parent.width / 5
-            height:   parent.height
-
-            label:   vehicleActive ? "BATTERY" : ""
-            primary: _battPrimary()
-            secondary: _battSecondary()
-            primaryColor:  _battColor()
-            secondaryColor: _battColor()
-            icon: "⚡"
-            iconColor: _battColor()
-
-            function _battPct() {
-                if (!vehicleActive) return -1
-                return activeVehicle.battery.percentRemaining.rawValue
-            }
-            function _battColor() {
-                var p = _battPct()
-                if (p < 0 || !vehicleActive) return _cSub
-                if (p < 15) return _cAlert
-                if (p < 25) return _cWarn
-                return _cSignal
-            }
-            function _battPrimary() {
-                var p = _battPct()
-                if (p < 0) return "—"
-                return Math.round(p) + "%"
-            }
-            function _battSecondary() {
-                if (battMinutesRemain > 0 && battMinutesRemain < 120) {
-                    var m = Math.floor(battMinutesRemain)
-                    var s = Math.round((battMinutesRemain - m) * 60)
-                    return m + ":" + (s < 10 ? "0" : "") + s + " left"
-                }
-                return ""
-            }
+            width:         parent.width / 5
+            height:        parent.height
+            label:         vehicleActive ? "BATTERY" : ""
+            primary:       _c2Primary
+            secondary:     _c2Secondary
+            primaryColor:  _c2Color
+            secondaryColor: _c2Color
+            icon:          "⚡"
+            iconColor:     _c2Color
         }
 
         CellDivider {}
 
         // ── Cell 3: POSITION — altitude + speed ───────────────────────────────
         TaraStripCell {
-            width:    parent.width / 5
-            height:   parent.height
-
-            label:   vehicleActive ? (activeVehicle.flying ? "ALTITUDE" : "ARMED") : ""
-            primary: _altPrimary()
-            secondary: _speedSecondary()
-            primaryColor:  _altColor()
+            width:         parent.width / 5
+            height:        parent.height
+            label:         activeVehicle ? (activeVehicle.flying ? "ALTITUDE" : "ARMED") : ""
+            primary:       _c3Primary
+            secondary:     _c3Secondary
+            primaryColor:  _c3Color
             secondaryColor: _cSub
-            icon: "▲"
-            iconColor: _altColor()
-
-            function _altM() {
-                if (!vehicleActive) return -9999
-                return activeVehicle.altitudeRelative.rawValue
-            }
-            function _altColor() {
-                var a = _altM()
-                if (!vehicleActive || a < -9000) return _cSub
-                if (a > 120) return _cWarn
-                return _cText
-            }
-            function _altPrimary() {
-                var a = _altM()
-                if (a < -9000) return "—"
-                return a.toFixed(1) + " m"
-            }
-            function _speedSecondary() {
-                if (!vehicleActive) return ""
-                var spd = activeVehicle.groundSpeed.rawValue
-                if (isNaN(spd)) return ""
-                return spd.toFixed(1) + " m/s"
-            }
+            icon:          "▲"
+            iconColor:     _c3Color
         }
 
         CellDivider {}
 
         // ── Cell 4: LINK — signal quality ─────────────────────────────────────
         TaraStripCell {
-            width:    parent.width / 5
-            height:   parent.height
-
-            label:   vehicleActive ? "LINK" : ""
-            primary: _linkPrimary()
-            secondary: _linkSecondary()
-            primaryColor:  _linkColor()
+            width:         parent.width / 5
+            height:        parent.height
+            label:         vehicleActive ? "LINK" : ""
+            primary:       _c4Primary
+            secondary:     _c4Secondary
+            primaryColor:  _c4Color
             secondaryColor: _cSub
-            icon: "↑↓"
-            iconColor: _linkColor()
-
-            function _rssi() {
-                if (!vehicleActive) return 1   // sentinel
-                return activeVehicle.telemetryLRSSI
-            }
-            function _linkColor() {
-                if (!vehicleActive) return _cSub
-                var r = _rssi()
-                if (r === 0)  return _cSignal
-                if (r < -85)  return _cAlert
-                if (r < -75)  return _cWarn
-                return _cSignal
-            }
-            function _linkPrimary() {
-                if (!vehicleActive) return "—"
-                var r = _rssi()
-                if (r === 0) return "DIRECT"
-                var pct = Math.max(0, Math.min(100, Math.round((r + 100) * 2)))
-                return pct + "%"
-            }
-            function _linkSecondary() {
-                if (!vehicleActive) return ""
-                var r = _rssi()
-                if (r === 0) return "RF link"
-                return r + " dBm"
-            }
+            icon:          "↑↓"
+            iconColor:     _c4Color
         }
 
         CellDivider {}
 
         // ── Cell 5: ENVIRONMENT — wind or GPS, or mission progress ────────────
         TaraStripCell {
-            width:    parent.width / 5
-            height:   parent.height
-
-            label:   vehicleActive ? _envLabel() : ""
-            primary: _envPrimary()
-            secondary: _envSecondary()
-            primaryColor:  _envColor()
+            width:         parent.width / 5
+            height:        parent.height
+            label:         _c5Label
+            primary:       _c5Primary
+            secondary:     _c5Secondary
+            primaryColor:  _c5Color
             secondaryColor: _cSub
-            icon: _envIcon()
-            iconColor: _envColor()
-
-            function _windSpd() {
-                if (!vehicleActive || !activeVehicle.wind) return -1
-                var s = activeVehicle.wind.speed.rawValue
-                return (isNaN(s) || s < 0) ? -1 : s
-            }
-            function _windDir() {
-                if (!vehicleActive || !activeVehicle.wind) return ""
-                var deg  = activeVehicle.wind.direction.rawValue
-                if (isNaN(deg) || deg < 0) return ""
-                var dirs = ["N","NE","E","SE","S","SW","W","NW"]
-                return dirs[Math.round(deg / 45) % 8]
-            }
-            function _gpsCnt() {
-                if (!vehicleActive) return -1
-                return activeVehicle.gps.count.rawValue
-            }
-            function _showMission() { return missionActive && missionTotal > 0 }
-            function _showWind()    {
-                var s = _windSpd()
-                return s >= 4   // promote wind when significant
-            }
-
-            function _envLabel() {
-                if (_showMission()) return "MISSION"
-                if (_showWind())    return "WIND"
-                return "GPS"
-            }
-            function _envIcon() {
-                if (_showMission()) return "◈"
-                if (_showWind())    return "↗"
-                return "◉"
-            }
-            function _envPrimary() {
-                if (!vehicleActive) return "—"
-                if (_showMission()) {
-                    var pct = missionTotal > 0 ? Math.round(missionCurrent * 100 / missionTotal) : 0
-                    return pct + "%"
-                }
-                if (_showWind()) {
-                    return _windSpd().toFixed(1) + " " + _windDir()
-                }
-                var cnt = _gpsCnt()
-                return cnt >= 0 ? cnt + " sat" : "—"
-            }
-            function _envSecondary() {
-                if (!vehicleActive) return ""
-                if (_showMission()) {
-                    var label = "WP " + missionCurrent + "/" + missionTotal
-                    if (battAtLanding >= 0) label += " · " + Math.round(battAtLanding) + "% batt"
-                    return label
-                }
-                if (_showWind()) {
-                    var spd = _windSpd()
-                    if (spd > 12) return "Above limit"
-                    if (spd > 8)  return "High — caution"
-                    return "Acceptable"
-                }
-                return "3D Fix"
-            }
-            function _envColor() {
-                if (!vehicleActive) return _cSub
-                if (_showMission()) {
-                    if (battAtLanding >= 0 && battAtLanding < 15) return _cAlert
-                    if (battAtLanding >= 0 && battAtLanding < 25) return _cWarn
-                    return _cHorizon
-                }
-                if (_showWind()) {
-                    var spd = _windSpd()
-                    if (spd > 12) return _cAlert
-                    if (spd > 8)  return _cWarn
-                    return _cText
-                }
-                var cnt = _gpsCnt()
-                if (cnt < 6)  return _cAlert
-                if (cnt < 10) return _cWarn
-                return _cSignal
-            }
+            icon:          _c5Icon
+            iconColor:     _c5Color
         }
     }
 
@@ -332,7 +274,9 @@ Item {
         visible: vehicleActive
 
         function _ok(bit) {
-            return vehicleActive && (activeVehicle.sensorsHealthBits & bit) !== 0
+            return vehicleActive && activeVehicle
+                   && activeVehicle.sensorsHealthBits !== undefined
+                   && (activeVehicle.sensorsHealthBits & bit) !== 0
         }
 
         Repeater {

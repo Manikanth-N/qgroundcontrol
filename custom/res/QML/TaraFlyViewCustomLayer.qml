@@ -97,12 +97,13 @@ Item {
     }
 
     // ── Alert watchers — fire into mainWindow.alertSystem ─────────────────────
-    property real _battPctAlert: _vehicleActive
-                                  ? _activeVehicle.battery.percentRemaining.rawValue : -1
-    onBattPctAlertChanged: {
+    // Properties named without underscore prefix so QML onChange handlers are valid
+    property real battPctMonitor: (_vehicleActive && _activeVehicle && _activeVehicle.battery && _activeVehicle.battery.percentRemaining)
+                                   ? _activeVehicle.battery.percentRemaining.rawValue : -1
+    onBattPctMonitorChanged: {
         var AS = mainWindow.alertSystem
         if (!AS) return
-        var p = _battPctAlert
+        var p = battPctMonitor
         if (!_vehicleActive || p < 0)  { AS.clearTag("battery"); return }
         if      (p < 10)  AS.add(AS.critical, "Battery " + Math.round(p) + "% · Return to Home immediately", "RTL", "battery")
         else if (p < 15)  AS.add(AS.warning,  "Battery " + Math.round(p) + "% · Return recommended",        "RTL", "battery")
@@ -110,22 +111,22 @@ Item {
         else              AS.clearTag("battery")
     }
 
-    property int _gpsCntAlert: _vehicleActive ? _activeVehicle.gps.count.rawValue : -1
-    onGpsCntAlertChanged: {
+    property int gpsCntMonitor: _vehicleActive ? _activeVehicle.gps.count.rawValue : -1
+    onGpsCntMonitorChanged: {
         var AS = mainWindow.alertSystem
         if (!AS) return
-        var c = _gpsCntAlert
+        var c = gpsCntMonitor
         if (!_vehicleActive || c < 0) { AS.clearTag("gps"); return }
         if      (c < 6)  AS.add(AS.warning,  "GPS " + c + " sat · Position accuracy degraded", "", "gps")
         else if (c < 9)  AS.add(AS.caution,  "GPS " + c + " sat · Monitor satellite count",    "", "gps")
         else             AS.clearTag("gps")
     }
 
-    property int _rssiAlert: _vehicleActive ? _activeVehicle.telemetryLRSSI : 0
-    onRssiAlertChanged: {
+    property int rssiMonitor: _vehicleActive ? _activeVehicle.telemetryLRSSI : 0
+    onRssiMonitorChanged: {
         var AS = mainWindow.alertSystem
         if (!AS) return
-        var r = _rssiAlert
+        var r = rssiMonitor
         if (!_vehicleActive || r === 0) { AS.clearTag("link"); return }
         if      (r < -90) AS.add(AS.critical, "Link signal critical · " + r + " dBm",  "", "link")
         else if (r < -85) AS.add(AS.warning,  "Link weak · " + r + " dBm",              "", "link")
@@ -133,42 +134,31 @@ Item {
         else              AS.clearTag("link")
     }
 
-    onVehicleActiveChanged: {
-        var AS = mainWindow.alertSystem
-        if (!AS || _vehicleActive) return
-        AS.clearTag("battery")
-        AS.clearTag("gps")
-        AS.clearTag("link")
-    }
-
     // ── Phase 7A: Readiness score (0–100) ────────────────────────────────────
     property int _readinessScore: {
-        if (!_vehicleActive) return 0
+        if (!_vehicleActive || !_activeVehicle) return 0
         var score = 0
-
-        // Battery — 30 pts
-        var batt = _activeVehicle.battery.percentRemaining.rawValue
-        if      (batt >= 50) score += 30
-        else if (batt >= 20) score += 15
-
-        // GPS sats — 25 pts
-        var gps = _activeVehicle.gps.count.rawValue
-        if      (gps >= 10) score += 25
-        else if (gps >= 6)  score += 12
-
-        // Core sensors — 30 pts
-        var bits    = _activeVehicle.sensorsHealthBits
-        var gyroOk  = (bits & Vehicle.SysStatusSensor3dGyro)  !== 0
-        var accelOk = (bits & Vehicle.SysStatusSensor3dAccel) !== 0
-        var gpsSnOk = (bits & Vehicle.SysStatusSensorGPS)     !== 0
-        if      (gyroOk && accelOk && gpsSnOk) score += 30
-        else if (gyroOk && accelOk)            score += 15
-
-        // Link quality — 15 pts (RSSI 0 = direct link, treat as OK)
+        if (_activeVehicle.battery && _activeVehicle.battery.percentRemaining) {
+            var batt = _activeVehicle.battery.percentRemaining.rawValue
+            if      (batt >= 50) score += 30
+            else if (batt >= 20) score += 15
+        }
+        if (_activeVehicle.gps && _activeVehicle.gps.count) {
+            var gps = _activeVehicle.gps.count.rawValue
+            if      (gps >= 10) score += 25
+            else if (gps >= 6)  score += 12
+        }
+        if (_activeVehicle.sensorsHealthBits !== undefined) {
+            var bits    = _activeVehicle.sensorsHealthBits
+            var gyroOk  = (bits & Vehicle.SysStatusSensor3dGyro)  !== 0
+            var accelOk = (bits & Vehicle.SysStatusSensor3dAccel) !== 0
+            var gpsSnOk = (bits & Vehicle.SysStatusSensorGPS)     !== 0
+            if      (gyroOk && accelOk && gpsSnOk) score += 30
+            else if (gyroOk && accelOk)            score += 15
+        }
         var rssi = _activeVehicle.telemetryLRSSI
         if      (rssi === 0 || rssi >= -75) score += 15
         else if (rssi >= -85)               score += 8
-
         return score
     }
 
@@ -278,8 +268,8 @@ Item {
                 loops:   Animation.Infinite
                 NumberAnimation { to: 1.0; duration: 400; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 0.3; duration: 400; easing.type: Easing.InOutSine }
+                onRunningChanged: { if (!running) _severityBorder._pulse = 1.0 }
             }
-            onRunningChanged: { if (!running) _pulse = 1.0 }
         }
 
         TaraStatusStrip {

@@ -41,7 +41,7 @@ Item {
             for (var i = 0; i < vehicles.count; i++) {
                 var v = vehicles.get(i)
                 if (!v) continue
-                var batt = v.battery.percentRemaining.rawValue
+                var batt = (v.battery && v.battery.percentRemaining) ? v.battery.percentRemaining.rawValue : -1
                 if (batt >= 0 && batt < 15) { crit = true; break }
             }
             _root._anyVehicleCritical = crit
@@ -78,8 +78,8 @@ Item {
                 readonly property color _dotColor: {
                     if (!_v)       return "#3A4A5A"
                     if (_v.armed)  return "#EF4444"
-                    var bOk = _v.battery.percentRemaining.rawValue < 0 ||
-                              _v.battery.percentRemaining.rawValue > 20
+                    var bPct = (_v.battery && _v.battery.percentRemaining) ? _v.battery.percentRemaining.rawValue : -1
+                    var bOk = bPct < 0 || bPct > 20
                     var gOk = _v.gps.count.rawValue >= 6
                     return (bOk && gOk) ? "#00D4AA" : "#F59E0B"
                 }
