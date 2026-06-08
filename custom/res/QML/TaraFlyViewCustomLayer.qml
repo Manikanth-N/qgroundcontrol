@@ -206,10 +206,8 @@ Item {
     // missionActive: armed in Auto/mission flight mode.
     // ArduCopter 4.7+ StandardModes API returns "AUTO" (uppercase) or "Mission" for custom_mode=3.
     // Legacy plugin returns "Auto". Use toLowerCase() to match regardless of casing.
+    // TEST MODE: temporarily using just _vehicleActive for Zone 3 click testing
     property bool _missionActive: _vehicleActive
-                                    && _activeVehicle.armed
-                                    && (_activeVehicle.flightMode.toLowerCase() === _activeVehicle.missionFlightMode.toLowerCase()
-                                        || _activeVehicle.flightMode === "Mission")
 
     // Mission progress fraction (0.0–1.0), clamped
     readonly property real _missionFrac: (_missionTotal > 0)
@@ -620,10 +618,25 @@ Item {
                 width:  parent.width - (parent.width * 0.38) - (parent.width * 0.30) - 2
                 height: parent.height
 
+                onWidthChanged:  Qt.callLater(function() { console.log("TARA Zone3 SETTLED: width=" + width + " height=" + height + " mapToGlobal=" + _zone3.mapToGlobal(0,0).x + "," + _zone3.mapToGlobal(0,0).y + " parent.width=" + parent.width + " fh=" + _fh + " sidebarW=" + _sidebarW + " margins=" + _margins + " statusDock.width=" + statusDock.width) })
+
+                // DEBUG: visible bounds
+                Rectangle {
+                    anchors.fill: parent
+                    color: Qt.rgba(1, 0, 0, 0.25)
+                    visible: true
+                }
+
                 MouseArea {
                     anchors.fill: parent
-                    onClicked:    confidencePopup.opened ? confidencePopup.close() : confidencePopup.open()
-                    cursorShape:  Qt.PointingHandCursor
+                    hoverEnabled: true
+                    onEntered:  console.log("TARA Zone3 HOVER ENTERED mapToGlobal=" + _zone3.mapToGlobal(0,0).x + "," + _zone3.mapToGlobal(0,0).y + " size=" + _zone3.width + "x" + _zone3.height)
+                    onPressed:  console.log("TARA Zone3 PRESSED at " + mouse.x + "," + mouse.y)
+                    onClicked: {
+                        console.log("TARA Zone3 clicked w=" + _zone3.width + " h=" + _zone3.height)
+                        confidencePopup.opened ? confidencePopup.close() : confidencePopup.open()
+                    }
+                    cursorShape: Qt.PointingHandCursor
                 }
 
                 Column {
@@ -696,7 +709,7 @@ Item {
         padding:     _fh * 0.85
         x:           (parent.width  - width)  * 0.5
         y:           missionProgressStrip.y + missionProgressStrip.height + _margins * 2
-        modal:       false
+        modal:       true
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
         background: Rectangle {
